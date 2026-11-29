@@ -1668,13 +1668,13 @@ function openForm(ev){
  function tickedIds(){return [].slice.call(checks.querySelectorAll('input')).filter(function(c){return c.checked}).map(function(c){return c.value})}
  function drawCars(){carsBox.textContent='';var tk=tickedIds();
   e.cars.forEach(function(c,ci){c.saints=c.saints.filter(function(i){return tk.indexOf(i)>-1});
-   var dIn=h('input',{type:'text',value:c.driver,placeholder:'Driver name',list:'drvList',autocomplete:'off',style:'padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)',oninput:function(){c.driver=dIn.value}});
+   var dIn=h('input',{type:'text',value:c.driver,placeholder:'Driver name',autocomplete:'off',style:'padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)',oninput:function(){c.driver=dIn.value}});setTimeout(function(){if(dIn.parentNode&&window.__drvPick)window.__drvPick(dIn,null)});
    var list=h('div',{class:'checks'},tk.map(function(i){var cb=h('input',{type:'checkbox',value:i});cb.checked=c.saints.indexOf(i)>-1;
     cb.addEventListener('change',function(){if(cb.checked){e.cars.forEach(function(o,oi){if(oi!==ci)o.saints=o.saints.filter(function(x){return x!==i})});if(c.saints.indexOf(i)<0)c.saints.push(i)}else c.saints=c.saints.filter(function(x){return x!==i});drawCars()});
     return h('label',{},cb,av(i),sName(i)||i)}));
    carsBox.append(h('div',{class:'f',style:'border:1px solid var(--line);border-radius:12px;padding:10px;gap:8px'},
     h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('b',{text:'Car '+(ci+2)}),h('button',{class:'btn sm danger',type:'button',onclick:function(){e.cars.splice(ci,1);drawCars()}},'Remove car')),
-    h('div',{class:'f'},h('label',{text:'Driver name'}),dIn),
+    h('div',{class:'f'},h('label',{text:'Driver name'}),h('div',{style:'display:flex;flex-direction:column;gap:6px'},dIn)),
     h('div',{class:'f'},h('label',{text:'Saints in this car'}),tk.length?list:h('span',{class:'note',text:'Tick the saints in this event first.'}))))});
   carsBox.append(h('button',{class:'btn',type:'button',style:'align-self:flex-start',onclick:function(){e.cars.push({saints:[],driver:''});drawCars()}},'+ Add car'));
   if(!e.cars.length)carsBox.insertBefore(h('p',{class:'note',style:'margin:0',text:'Everyone is in Car 1. Add a car to put some saints in another car.'}),carsBox.firstChild)}
@@ -1718,11 +1718,18 @@ function openForm(ev){
   var car=t==='car';wrap(F.title).hidden=car;wrap(F.titleGu).hidden=car;wrap(F.endDate).hidden=ser||pv||car;wrap(F.start).parentNode.hidden=ser;wrap(F.session).hidden=ser;wrap(F.vakta).hidden=ser;wrap(F.portion).hidden=ser;
   var dl=wrap(F.date).querySelector('label');if(dl)dl.textContent=ser?'Start date':T('Date')
   partBox.hidden=!pEdit;
-  (function(){if(!F.driver)return;var dl=h('datalist',{id:'drvList'});F.driver.parentNode.append(dl);F.driver.setAttribute('list','drvList');var auto='';
+  (function(){if(!F.driver)return;
    function drvs(){var tid=F.tour?F.tour.value:e.tour,t=(state.tours||[]).find(function(x){return x.id===tid});var L=t&&t.drivers&&t.drivers.length?t.drivers:[].concat.apply([],(state.tours||[]).map(function(x){return x.drivers||[]}));var seen={};return L.filter(function(d){var k=d.name.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
-   function fill(){dl.textContent='';drvs().forEach(function(d){dl.append(h('option',{value:d.name,label:d.phone||''}))})}
-   fill();if(F.tour)F.tour.addEventListener('change',fill);
-   F.driver.addEventListener('input',function(){var d=drvs().find(function(x){return x.name.toLowerCase()===F.driver.value.trim().toLowerCase()});if(d&&d.phone&&F.phone&&(!F.phone.value||F.phone.value===auto)){F.phone.value=d.phone;auto=d.phone}})})();
+   window.__drvPick=function(inp,ph){var sel=h('select',{'aria-label':T('Driver'),style:'width:100%'});inp.parentNode.insertBefore(sel,inp);
+    function draw(){var cur=inp.value.trim(),L=drvs();sel.textContent='';if(!L.length){sel.hidden=true;inp.hidden=false;return}sel.hidden=false;
+     sel.append(h('option',{value:'',text:lang==='gu'?'ડ્રાઇવર પસંદ કરો':'Choose driver'}));var hit=false;
+     L.forEach(function(d){var o=h('option',{value:d.name,text:d.name+(d.phone?'  ·  '+d.phone:'')});if(cur&&d.name.toLowerCase()===cur.toLowerCase()){o.selected=true;hit=true}sel.append(o)});
+     var oo=h('option',{value:'~other',text:lang==='gu'?'બીજું કોઈ…':'Someone else…'});if(cur&&!hit)oo.selected=true;sel.append(oo);
+     inp.hidden=!(cur&&!hit)}
+    sel.addEventListener('change',function(){if(sel.value==='~other'){inp.hidden=false;inp.value='';inp.dispatchEvent(new Event('input'));inp.focus();return}
+     inp.hidden=true;inp.value=sel.value;inp.dispatchEvent(new Event('input'));var d=drvs().find(function(x){return x.name===sel.value});if(ph)ph.value=d&&d.phone?d.phone:(sel.value?ph.value:'')});
+    draw();return draw};
+   var redraw=window.__drvPick(F.driver,F.phone);if(F.tour)F.tour.addEventListener('change',function(){redraw();if(typeof drawCars==='function')drawCars()})})();
   if(pEdit){[typeSel,F.title,F.titleGu,F.place,F.session,F.shastra,F.portion,tzSelE,F.tour].forEach(function(x){if(x)wrap(x).hidden=true});wrap(F.date).parentNode.hidden=true;groups.yajman.hidden=true;groups.oth.hidden=true}}
  typeSel.addEventListener('change',sync2);pkindSel.addEventListener('change',sync2);sync2();
   // Changing the tour changes who can be Vakta.
