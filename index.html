@@ -916,10 +916,10 @@ function dayView(){
  if(st||prs.length||adays.length){var meta=[];
   if(st){var n=diff(st.start,st.end)+1,k=diff(st.start,d)+1,tr0=visT().find(function(x){return (x.stays||[]).indexOf(st)>-1});
    if(tr0){var prior=0,tot=0;tr0.stays.forEach(function(x){if(nrm(x.place)!==nrm(st.place))return;var dn=diff(x.start,x.end)+1;tot+=dn;if(x!==st&&x.end<st.start)prior+=dn});if(tot>n){k+=prior;n=tot}}
-   var vs=viewStays(),idx=vs.indexOf(st),prev=vs[idx-1],gu=lang==='gu';
+   var vs=viewStays(),idx=vs.indexOf(st),prev=idx>0?vs[idx-1]:null,gu=lang==='gu';
    meta=[trPlace(st.region)];if(st.start!==st.end&&!(tr0&&tr0.private))meta.push(gu?'અહીં '+dayOf(k,n):'Day '+k+' of '+n+' here');
    if(d===st.start&&prev&&prev.place!==st.place)meta.push(gu?trPlace(prev.place)+' થી આગમન':'Arriving from '+prev.place);
-   var nx=vs[idx+1];if(d===st.end&&nx)meta.push(gu?'આજે '+trPlace(nx.place)+' તરફ પ્રસ્થાન':'Moving to '+nx.place+' today')}
+   var nx=idx>-1?vs[idx+1]:null;if(nx&&nx.start<d)nx=null;if(d===st.end&&nx)meta.push(gu?'આજે '+trPlace(nx.place)+' તરફ પ્રસ્થાન':'Moving to '+nx.place+' today')}
   // Shift day: one stay ends and the next begins the same day, so the card shows both mandirs.
   shiftFrom=(st&&prev&&prev.end===d&&st.start===d&&nrm(prev.place)!==nrm(st.place))?prev:null;
   if(shOv){shiftFrom=shOv.A;meta=[trPlace(st.region)]}
