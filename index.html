@@ -1192,6 +1192,12 @@ function openTour(t){
   ids.forEach(function(i){var sa=pplOf([i])[0];if(sa){var op=h('option',{value:i,text:sa.name});if(i===cur)op.selected=true;el.append(op)}});
   if(cur&&ids.indexOf(cur)<0&&!state.saints.some(function(x){return x.id===cur})){var op=h('option',{value:cur,text:cur});op.selected=true;el.append(op)}})}
  q.tmp=q.tmp||[];
+ q.drivers=q.drivers||[];
+ var drvBox=h('div',{style:'display:flex;flex-direction:column;gap:6px'});
+ var drvN=h('input',{type:'text',placeholder:'Driver name',autocomplete:'off',style:'flex:1;min-width:0'}),drvP=h('input',{type:'tel',placeholder:'Phone with country code',autocomplete:'off',style:'flex:1;min-width:0'});
+ function drawDrv(){drvBox.textContent='';if(!q.drivers.length)drvBox.append(h('span',{class:'note',text:'None yet.'}));q.drivers.forEach(function(d,i){drvBox.append(h('div',{class:'row',style:'gap:8px;align-items:center;flex-wrap:nowrap'},h('span',{style:'width:28px;height:28px;border-radius:50%;flex:none;background:#fff url(car-icon.png) center/cover'}),h('b',{style:'flex:1;min-width:0',text:d.name}),h('span',{class:'faint',text:d.phone||''}),h('button',{type:'button',class:'btn sm','aria-label':'Remove '+d.name,style:'padding:0 8px',onclick:function(){q.drivers.splice(i,1);drawDrv()}},'×')))})}
+ function addDrv(){var n=drvN.value.trim();if(!n)return;var ex=q.drivers.find(function(d){return d.name.toLowerCase()===n.toLowerCase()});if(ex)ex.phone=drvP.value.trim()||ex.phone;else q.drivers.push({name:n,phone:drvP.value.trim()});drvN.value='';drvP.value='';drawDrv()}
+ drawDrv();
  var tmpBox=h('div',{style:'display:flex;flex-wrap:wrap;gap:6px'});
  var ready=false;
  function drawTmp(){tmpBox.textContent='';q.tmp.forEach(function(n,i){tmpBox.append(h('span',{class:'chip hl',style:'gap:6px;cursor:default'},av('~'+n),n,h('button',{type:'button','aria-label':'Remove '+n,class:'btn sm',style:'padding:0 7px',onclick:function(){q.tmp.splice(i,1);drawTmp();if(ready){fillR()}}},'×')))});if(!q.tmp.length)tmpBox.append(h('span',{class:'note',text:'None yet.'}))}
@@ -1221,6 +1227,7 @@ function openTour(t){
   h('div',{class:'f'},h('label',{text:'Status'}),stSel,h('p',{class:'note',style:'margin:2px 0 0',text:'Auto follows the dates. Choose Finished or Ongoing only to override them.'})),
   h('div',{class:'f'},h('span',{class:'lab',text:T('Saints')}),h('p',{class:'note',style:'margin:0',text:'Tick the saints on this tour. Saints marked as guests appear in the forms only on this tour\u2019s dates.'}),checks),
   h('div',{class:'f'},h('span',{class:'lab',text:'Temporary saints (this tour only)'}),h('p',{class:'note',style:'margin:0',text:'Add anyone who is only on this tour, such as a guest or a driver. They appear as the first options when you add an event and choose this tour.'}),tmpBox,h('div',{class:'row',style:'gap:8px;align-items:center'},tmpIn,h('button',{class:'btn sm',type:'button',onclick:addTmp},'+ Add'))),
+  h('div',{class:'f'},h('span',{class:'lab',text:'Drivers (this tour)'}),h('p',{class:'note',style:'margin:0',text:'Add the drivers for this tour with their phone numbers. When you add an event on this tour, they are offered in the Driver box and picking one fills in his number. You can still type any other driver.'}),drvBox,h('div',{class:'row',style:'gap:8px;align-items:center'},drvN,drvP,h('button',{class:'btn sm',type:'button',onclick:addDrv},'+ Add'))),
   h('div',{class:'f'},h('span',{class:'lab',text:'કર્તવ્ય (Roles)'}),h('p',{class:'note',style:'margin:0',text:'Tap the roles of each saint on this tour. A saint can have several. Only one Mahant. Tap + to add any other kriya. Saints with Vakta appear in the Vakta selection on the tour dates.'}),rBox),
   h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel'))));
  fillR();ready=true;checks.addEventListener('change',function(){fillR()});
@@ -1661,7 +1668,7 @@ function openForm(ev){
  function tickedIds(){return [].slice.call(checks.querySelectorAll('input')).filter(function(c){return c.checked}).map(function(c){return c.value})}
  function drawCars(){carsBox.textContent='';var tk=tickedIds();
   e.cars.forEach(function(c,ci){c.saints=c.saints.filter(function(i){return tk.indexOf(i)>-1});
-   var dIn=h('input',{type:'text',value:c.driver,placeholder:'Driver name',autocomplete:'off',style:'padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)',oninput:function(){c.driver=dIn.value}});
+   var dIn=h('input',{type:'text',value:c.driver,placeholder:'Driver name',list:'drvList',autocomplete:'off',style:'padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)',oninput:function(){c.driver=dIn.value}});
    var list=h('div',{class:'checks'},tk.map(function(i){var cb=h('input',{type:'checkbox',value:i});cb.checked=c.saints.indexOf(i)>-1;
     cb.addEventListener('change',function(){if(cb.checked){e.cars.forEach(function(o,oi){if(oi!==ci)o.saints=o.saints.filter(function(x){return x!==i})});if(c.saints.indexOf(i)<0)c.saints.push(i)}else c.saints=c.saints.filter(function(x){return x!==i});drawCars()});
     return h('label',{},cb,av(i),sName(i)||i)}));
@@ -1711,6 +1718,11 @@ function openForm(ev){
   var car=t==='car';wrap(F.title).hidden=car;wrap(F.titleGu).hidden=car;wrap(F.endDate).hidden=ser||pv||car;wrap(F.start).parentNode.hidden=ser;wrap(F.session).hidden=ser;wrap(F.vakta).hidden=ser;wrap(F.portion).hidden=ser;
   var dl=wrap(F.date).querySelector('label');if(dl)dl.textContent=ser?'Start date':T('Date')
   partBox.hidden=!pEdit;
+  (function(){if(!F.driver)return;var dl=h('datalist',{id:'drvList'});F.driver.parentNode.append(dl);F.driver.setAttribute('list','drvList');var auto='';
+   function drvs(){var tid=F.tour?F.tour.value:e.tour,t=(state.tours||[]).find(function(x){return x.id===tid});var L=t&&t.drivers&&t.drivers.length?t.drivers:[].concat.apply([],(state.tours||[]).map(function(x){return x.drivers||[]}));var seen={};return L.filter(function(d){var k=d.name.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
+   function fill(){dl.textContent='';drvs().forEach(function(d){dl.append(h('option',{value:d.name,label:d.phone||''}))})}
+   fill();if(F.tour)F.tour.addEventListener('change',fill);
+   F.driver.addEventListener('input',function(){var d=drvs().find(function(x){return x.name.toLowerCase()===F.driver.value.trim().toLowerCase()});if(d&&d.phone&&F.phone&&(!F.phone.value||F.phone.value===auto)){F.phone.value=d.phone;auto=d.phone}})})();
   if(pEdit){[typeSel,F.title,F.titleGu,F.place,F.session,F.shastra,F.portion,tzSelE,F.tour].forEach(function(x){if(x)wrap(x).hidden=true});wrap(F.date).parentNode.hidden=true;groups.yajman.hidden=true;groups.oth.hidden=true}}
  typeSel.addEventListener('change',sync2);pkindSel.addEventListener('change',sync2);sync2();
   // Changing the tour changes who can be Vakta.
