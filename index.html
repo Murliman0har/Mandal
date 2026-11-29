@@ -2218,10 +2218,20 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
  if(hasCars){grp((gu?'ગાડી ':'Car ')+dg(1),e.driver,ids.filter(function(i){return !used[i]}));xc.forEach(function(c,k){grp((gu?'ગાડી ':'Car ')+dg(k+2),c.driver,ids.filter(function(i){return (c.saints||[]).indexOf(i)>-1}))})}
  else{L.push({h:(gu?'સંતો':'Saints')+' ('+dg(ids.length)+')',d:''});ids.forEach(function(i){L.push(sv(i))});if(e.driver)L.push({s:e.driver,car:1})}
  if(e.car)kv(gu?'ગાડી':'Car',e.car);
+ // Parayan: the share picture shows the whole parayan as a table (one row per day, morning | evening). The Vakta of the card shared from is highlighted in all his sessions.
+ var SER=e.type==='parayan'?seriesOf(e):[],HL=e.vakta||'';
+ if(SER.length>1){L=[];var dl=function(d){try{return parse(d).toLocaleDateString(gu?'gu-IN':'en-GB',{weekday:'short',day:'numeric',month:'short'})}catch(z){return d}};
+  kv(gu?'શાસ્ત્ર':'Shastra',SER[0].shastra||'');kv(gu?'તારીખ':'Dates',dl(SER[0].date)+' \u2013 '+dl(SER[SER.length-1].date));kv(gu?'સ્થળ':'Place',e.place?trPlace(e.place):'');
+  var tOf=function(k){var q=SER.find(function(x){return x.session===k&&x.start});return q?fmtTime(q.start):''};
+  L.push({th:[gu?'તારીખ':'Date',(gu?'સવાર':'Morning')+(tOf('morning')?' '+tOf('morning'):''),(gu?'સાંજ':'Evening')+(tOf('evening')?' '+tOf('evening'):'')]});
+  var byD={};SER.forEach(function(x){(byD[x.date]=byD[x.date]||{})[x.session==='evening'?'ev':'m']=x});
+  Object.keys(byD).sort().forEach(function(d){L.push({day:dl(d),m:byD[d].m,ev:byD[d].ev})});
+  var cnt={},ord=[];SER.forEach(function(x){if(x.vakta){if(!cnt[x.vakta]){cnt[x.vakta]=0;ord.push(x.vakta)}cnt[x.vakta]++}});
+  if(ord.length)L.push({sum:ord.map(function(v){return {id:v,t:sName(v)+' ('+dg(cnt[v])+')'}})})}
  (pre||preloadShare(e,ids)).then(function(R){return loadImg(THM[e.type]||'theme-marigold.webp').then(function(t){R.thm=t;return loadImg('car-icon.png')}).then(function(ci){R.car=ci;return R})}).then(function(R){
  var S=2,W=600,P=32,c=document.createElement('canvas'),x=c.getContext('2d'),F='system-ui,-apple-system,"Segoe UI","Noto Sans Gujarati",sans-serif';
  var col=getComputedStyle(document.querySelector('.ev.t-'+e.type)||document.body).getPropertyValue('--c').trim()||'#E8780E';
- var PH=400,BH=80,H=PH+P+56+24;L.forEach(function(r){H+=r.gap?16:r.h?50:r.s?54:42});
+ var PH=400,BH=80,H=PH+P+56+24;L.forEach(function(r){H+=r.gap?16:r.th?44:r.day?70:r.sum?36+34*r.sum.length:r.h?50:r.s?54:42});
  c.width=W*S;c.height=H*S;x.scale(S,S);x.fillStyle='#ffffff';x.fillRect(0,0,W,H);if(R.thm){var tk=Math.max(W/R.thm.width,(H-PH)/R.thm.height);x.drawImage(R.thm,(W-R.thm.width*tk)/2,PH,R.thm.width*tk,R.thm.height*tk);var wg=x.createLinearGradient(0,PH,W,PH);wg.addColorStop(0,'rgba(255,255,255,.62)');wg.addColorStop(.6,'rgba(255,255,255,.42)');wg.addColorStop(1,'rgba(255,255,255,.18)');x.fillStyle=wg;x.fillRect(0,PH,W,H-PH)}
  var g=x.createLinearGradient(0,0,W,PH);g.addColorStop(0,'#f6c27a');g.addColorStop(1,col);x.fillStyle=g;x.fillRect(0,0,W,PH);
  function cover(im,X,Y,w,h2){var k=Math.max(w/im.width,h2/im.height);x.drawImage(im,X+(w-im.width*k)/2,Y+(h2-im.height*k)/2,im.width*k,im.height*k)}
@@ -2231,7 +2241,16 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
  x.textBaseline='middle';x.fillStyle='#fff';var topic=String(evTypeLabel(e)).toUpperCase(),fs=46;x.font='800 '+fs+'px '+F;while(fs>24&&x.measureText(topic).width>W-P*2){fs-=2;x.font='800 '+fs+'px '+F}x.fillText(topic,P,PH-BH/2+2);
  x.textBaseline='top';var y=PH+P;
  if(title&&title!==evTypeLabel(e)){x.fillStyle='#1a1a1a';x.font='700 32px '+F;x.fillText(title,P,y,W-P*2);y+=56}
+ var C0=P,C1=P+130,C2=C1+(W-P-C1)/2,CW=(W-P-C1)/2-6;
+ function cell(ev,X,Y){if(!ev){x.fillStyle='#bbb';x.font='500 18px '+F;x.fillText('\u2014',X+8,Y+22);return}
+  var me=HL&&ev.vakta===HL,pp=partParse(ev),pt=(pp.a?pp.a+' ':'')+(pp.s&&pp.e&&pp.e!==pp.s?dg(pp.s)+'\u2013'+dg(pp.e):dg(pp.e||pp.s||''))||ev.portion||'';
+  if(me){x.fillStyle='rgba(232,120,14,.16)';x.beginPath();if(x.roundRect)x.roundRect(X,Y+6,CW,58,10);else x.rect(X,Y+6,CW,58);x.fill();x.fillStyle=col;x.fillRect(X,Y+6,4,58)}
+  x.fillStyle=me?'#7a3a00':'#1a1a1a';x.font=(me?'800':'500')+' 19px '+F;x.fillText(ev.vakta?sName(ev.vakta):(gu?'પસંદ નથી':'Not chosen'),X+10,Y+14,CW-14);
+  x.fillStyle=col;x.font='600 15px '+F;x.fillText(pt,X+10,Y+40,CW-14)}
  L.forEach(function(r){if(r.gap){y+=16;return}
+  if(r.th){x.fillStyle='#888';x.font='600 16px '+F;x.fillText(r.th[0],C0,y+14);x.fillText(r.th[1],C1+10,y+14,CW);x.fillText(r.th[2],C2+10,y+14,CW);y+=44;return}
+  if(r.day){x.fillStyle='rgba(60,30,10,.12)';x.fillRect(P,y,W-P*2,1);x.fillStyle='#3a2410';x.font='700 18px '+F;x.fillText(r.day,C0,y+24,124);cell(r.m,C1,y);cell(r.ev,C2,y);y+=70;return}
+  if(r.sum){y+=10;x.fillStyle='rgba(232,120,14,.10)';x.fillRect(P,y,W-P*2,16+34*r.sum.length);x.fillStyle='#555';x.font='700 16px '+F;r.sum.forEach(function(q,k){var me=q.id===HL;x.fillStyle=me?'#7a3a00':'#333';x.font=(me?'800':'500')+' 18px '+F;x.fillText((k?'':'')+q.t,P+14,y+14+34*k,W-P*2-28)});y+=26+34*r.sum.length;return}
   if(r.h){x.fillStyle='rgba(60,30,10,.12)';x.fillRect(P,y,W-P*2,1);x.fillStyle='#555';x.font='600 20px '+F;x.fillText(r.h,P,y+16);if(r.d){var dn=r.d.replace(/^[^:]*:\s*/,'');x.textAlign='right';x.fillText(dn,W-P,y+16);x.textAlign='left';if(R.car){var dw=x.measureText(dn).width;x.drawImage(R.car,W-P-dw-36,y+11,28,28)}}y+=50;return}
   if(r.s){var cx=P+22,cy=y+26,a=r.car?R.car:R.av[r.id];x.save();x.beginPath();x.arc(cx,cy,22,0,Math.PI*2);x.closePath();
    if(a){x.clip();cover(a,cx-22,cy-22,44,44)}else{x.fillStyle='#8a7560';x.fill();x.fillStyle='#fff';x.font='700 15px '+F;x.textAlign='center';x.textBaseline='middle';var s0=state.saints.find(function(q){return q.id===r.id});x.fillText(s0&&s0.short?s0.short:String(sName(r.id)||'?').charAt(0),cx,cy+1)}
