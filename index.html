@@ -2194,9 +2194,9 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
  function sv(i){return {s:(sName(i)||i)+(i===e.vakta?(gu?'  (વક્તા)':'  (Vakta)'):''),id:i}}
  function grp(t,drv,list){L.push({h:t,d:drv?(gu?'ડ્રાઇવર: ':'Driver: ')+drv:''});list.forEach(function(i){L.push(sv(i))})}
  if(hasCars){grp((gu?'ગાડી ':'Car ')+dg(1),e.driver,ids.filter(function(i){return !used[i]}));xc.forEach(function(c,k){grp((gu?'ગાડી ':'Car ')+dg(k+2),c.driver,ids.filter(function(i){return (c.saints||[]).indexOf(i)>-1}))})}
- else{L.push({h:(gu?'સંતો':'Saints')+' ('+dg(ids.length)+')',d:''});ids.forEach(function(i){L.push(sv(i))});if(e.driver)kv(gu?'ડ્રાઇવર':'Driver',e.driver)}
+ else{L.push({h:(gu?'સંતો':'Saints')+' ('+dg(ids.length)+')',d:''});ids.forEach(function(i){L.push(sv(i))});if(e.driver)L.push({s:e.driver,car:1})}
  if(e.car)kv(gu?'ગાડી':'Car',e.car);
- (pre||preloadShare(e,ids)).then(function(R){return loadImg(THM[e.type]||'theme-marigold.webp').then(function(t){R.thm=t;return R})}).then(function(R){
+ (pre||preloadShare(e,ids)).then(function(R){return loadImg(THM[e.type]||'theme-marigold.webp').then(function(t){R.thm=t;return loadImg('car-icon.png')}).then(function(ci){R.car=ci;return R})}).then(function(R){
  var S=2,W=600,P=32,c=document.createElement('canvas'),x=c.getContext('2d'),F='system-ui,-apple-system,"Segoe UI","Noto Sans Gujarati",sans-serif';
  var col=getComputedStyle(document.querySelector('.ev.t-'+e.type)||document.body).getPropertyValue('--c').trim()||'#E8780E';
  var PH=400,BH=80,H=PH+P+56+24;L.forEach(function(r){H+=r.gap?16:r.h?50:r.s?54:42});
@@ -2210,8 +2210,8 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
  x.textBaseline='top';var y=PH+P;
  if(title&&title!==evTypeLabel(e)){x.fillStyle='#1a1a1a';x.font='700 32px '+F;x.fillText(title,P,y,W-P*2);y+=56}
  L.forEach(function(r){if(r.gap){y+=16;return}
-  if(r.h){x.fillStyle='rgba(60,30,10,.12)';x.fillRect(P,y,W-P*2,1);x.fillStyle='#555';x.font='600 20px '+F;x.fillText(r.h,P,y+16);if(r.d){x.textAlign='right';x.fillText(r.d,W-P,y+16);x.textAlign='left'}y+=50;return}
-  if(r.s){var cx=P+22,cy=y+26,a=R.av[r.id];x.save();x.beginPath();x.arc(cx,cy,22,0,Math.PI*2);x.closePath();
+  if(r.h){x.fillStyle='rgba(60,30,10,.12)';x.fillRect(P,y,W-P*2,1);x.fillStyle='#555';x.font='600 20px '+F;x.fillText(r.h,P,y+16);if(r.d){var dn=r.d.replace(/^[^:]*:\s*/,'');x.textAlign='right';x.fillText(dn,W-P,y+16);x.textAlign='left';if(R.car){var dw=x.measureText(dn).width;x.drawImage(R.car,W-P-dw-36,y+11,28,28)}}y+=50;return}
+  if(r.s){var cx=P+22,cy=y+26,a=r.car?R.car:R.av[r.id];x.save();x.beginPath();x.arc(cx,cy,22,0,Math.PI*2);x.closePath();
    if(a){x.clip();cover(a,cx-22,cy-22,44,44)}else{x.fillStyle='#8a7560';x.fill();x.fillStyle='#fff';x.font='700 15px '+F;x.textAlign='center';x.textBaseline='middle';var s0=state.saints.find(function(q){return q.id===r.id});x.fillText(s0&&s0.short?s0.short:String(sName(r.id)||'?').charAt(0),cx,cy+1)}
    x.restore();x.textBaseline='top';x.fillStyle='#222';x.font='500 21px '+F;x.fillText(r.s,P+58,y+14,W-P*2-58);y+=54;return}
   x.fillStyle='#888';x.font='500 19px '+F;x.fillText(r.k,P,y+8);x.fillStyle='#1a1a1a';x.font='600 22px '+F;x.fillText(r.v,P+120,y+6,W-P*2-120);y+=42});
@@ -2228,7 +2228,7 @@ function showEventSaints(id){
  function rowFor(i){return h('div',{class:'srow'},av(i),h('span',{style:'flex:1;font-weight:600',text:sName(i)||i}),i===e.vakta?h('span',{class:'faint',text:gu?'વક્તા':'Vakta'}):null)}
  var xc=(e.cars||[]).filter(function(c){return c.driver||(c.saints||[]).length}),hasCars=xc.length>0,used={};
  xc.forEach(function(c){(c.saints||[]).forEach(function(i){used[i]=1})});
- function sec(title,drv,list){return h('div',{style:'display:flex;flex-direction:column;gap:8px'},h('div',{style:'display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding-bottom:4px'},h('b',{text:title}),drv?h('span',{class:'faint',text:(gu?'ડ્રાઇવર: ':'Driver: ')+drv}):null),list.length?list.map(rowFor):h('span',{class:'note',text:gu?'કોઈ નહીં':'No one'}))}
+ function sec(title,drv,list){return h('div',{style:'display:flex;flex-direction:column;gap:8px'},h('div',{style:'display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding-bottom:4px'},h('b',{text:title}),drv?h('span',{class:'faint',style:'display:inline-flex;align-items:center;gap:6px','aria-label':(gu?'ડ્રાઇવર: ':'Driver: ')+drv},h('span',{style:'width:22px;height:22px;border-radius:50%;background:#fff url(car-icon.png) center/cover;display:inline-block'}),drv):null),list.length?list.map(rowFor):h('span',{class:'note',text:gu?'કોઈ નહીં':'No one'}))}
  var rows;
  if(!ids.length)rows=[h('p',{class:'note',style:'margin:0',text:gu?'કોઈ સંત પસંદ કર્યા નથી.':'No saints chosen for this event.'})];
  else if(hasCars){rows=[sec((gu?'ગાડી ':'Car ')+dg(1),e.driver,ids.filter(function(i){return !used[i]}))].concat(xc.map(function(c,k){return sec((gu?'ગાડી ':'Car ')+dg(k+2),c.driver,ids.filter(function(i){return (c.saints||[]).indexOf(i)>-1}))}))}
@@ -2238,7 +2238,7 @@ function showEventSaints(id){
  function irow(k,v){return h('div',{class:'srow'},h('span',{class:'faint',style:'min-width:56px',text:k}),h('span',{style:'font-weight:600',text:v}))}
  var top=[];if(dStr)top.push(irow(gu?'તારીખ':'Date',dStr));if(tStr)top.push(irow(gu?'સમય':'Time',tStr));if(e.yajman)top.push(irow(gu?'યજમાન':'Yajman',e.yajman));
  var pre=preloadShare(e,ids);
- var info=[];if(e.driver&&!hasCars)info.push(h('div',{class:'srow'},h('span',{class:'faint',style:'min-width:56px',text:gu?'ડ્રાઇવર':'Driver'}),h('span',{style:'font-weight:600',text:e.driver})));if(e.car)info.push(h('div',{class:'srow'},h('span',{class:'faint',style:'min-width:56px',text:gu?'ગાડી':'Car'}),h('span',{style:'font-weight:600',text:e.car})));
+ var info=[];if(e.driver&&!hasCars)info.push(h('div',{class:'srow','aria-label':(gu?'ડ્રાઇવર: ':'Driver: ')+e.driver},h('span',{class:'av',style:'background:#fff url(car-icon.png) center/cover;outline:none','aria-hidden':'true'}),h('span',{style:'flex:1;font-weight:600',text:e.driver})));if(e.car)info.push(h('div',{class:'srow'},h('span',{class:'faint',style:'min-width:56px',text:gu?'ગાડી':'Car'}),h('span',{style:'font-weight:600',text:e.car})));
  var bg=null;
  var form=h('div',{class:'form evpop t-'+e.type,style:'position:relative;overflow:hidden'+((e.type==='other'&&/^#[0-9a-fA-F]{6}$/.test(e.color||''))?';--c:'+e.color:'')},bg,
   h('div',{class:'row',style:'justify-content:space-between;align-items:center;flex-wrap:nowrap;position:relative;z-index:1'},h('h2',{style:'margin:0',text:evTitle(e)||evTypeLabel(e)}),h('div',{style:'display:flex;gap:6px;flex-shrink:0'},h('button',{class:'btn sm',type:'button','aria-label':gu?'શેર કરો':'Share',title:gu?'શેર કરો':'Share',onclick:function(){shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre)}},shareIco()),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×'))),
