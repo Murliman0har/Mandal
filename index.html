@@ -266,6 +266,9 @@ html body .ev.t-lunch .body .fxl,html body .ev.t-lunch .ksticker{display:none!im
 .form.evpop{background-color:color-mix(in srgb,var(--c) 14%,#fffaf3)!important}
 :root[data-theme=dark] .form.evpop{background-color:color-mix(in srgb,var(--c) 20%,#1a120c)!important}
 .ev.t-car .body,.ev.t-sabha .body,.ev.t-katha .body,.ev.t-vastu .body,.ev.t-padramani .body,.ev.t-pravachan .body,.ev.t-outing .body,.ev.t-flight .body,.ev.t-parayan .body,.ev.t-rasotsav .body,.ev.t-pothiyatra .body,.ev.t-lunch .body{min-height:112px!important;padding-right:16px!important}
+
+/* Performance: only the live card animates. */
+.ev:not(.now) *,.ev:not(.now) *::before,.ev:not(.now) *::after,.ev:not(.now)::before,.ev:not(.now)::after{animation:none!important}
 </style></head><body>
 <title>કાર્યક્રમ</title><meta name="claude:viewport-fit-sides" content="cover"><style id="css">
 /* Layout: one narrow column, day-at-a-time program with a colour-block time rail on each event. */
@@ -2336,6 +2339,12 @@ function showEventSaints(id){
  document.addEventListener('scroll',cancel,true);
  document.addEventListener('contextmenu',function(ev){var id=target(ev);if(!id)return;ev.preventDefault();cancel();if(Date.now()-last>900){last=Date.now();showEventSaints(id)}});
 })();
-setInterval(function(){if(ui.authed&&ui.view==='day'&&ui.date===today()&&!document.querySelector('.modal'))render()},60000);
+setInterval(function(){if(!(ui.authed&&ui.view==='day'&&!document.querySelector('.modal')))return;var t=today();if(ui.date!==t&&ui.date!==addDays(t,-1))return;
+ // Light update: move the live lines in place; redraw the page only when an event starts or ends.
+ var nm=new Date().getHours()*60+new Date().getMinutes(),cards=document.querySelectorAll('.ev[data-eid]'),need=false;
+ cards.forEach(function(el){var e=(state.events||[]).find(function(q){return q.id===el.dataset.eid});if(!e)return;var q=dt(e),a=toMin(q.start);if(a==null)return;var z=q.end?toMin(q.end):a+90,ov=z<=a;if(ov)z+=1440;
+  var m=nm;if(ui.date!==e.date&&ui.date===t)m+=1440;if(ui.date!==t){if(!ov)return;m=nm+1440}
+  var live=a<=m&&m<z;if(live!==el.classList.contains('now')){need=true;return}if(!live)return;var p=nowPct(e),f=el.querySelector('.rail .fill');if(f)f.style.width=p+'%';var pl=el.querySelector('.fplane'),fd=el.querySelector('.fdone');if(pl)pl.style.left=p+'%';if(fd)fd.style.width=p+'%'});
+ if(need)render()},60000);
 })();
 </script></body></html>
