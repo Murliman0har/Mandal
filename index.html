@@ -2255,10 +2255,10 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
   Object.keys(byD).sort().forEach(function(d){L.push({day:dl(d),m:byD[d].m,ev:byD[d].ev})});
   var cnt={},ord=[];SER.forEach(function(x){if(x.vakta){if(!cnt[x.vakta]){cnt[x.vakta]=0;ord.push(x.vakta)}cnt[x.vakta]++}});
   if(ord.length)L.push({sum:ord.map(function(v){return {id:v,t:sName(v)+' ('+dg(cnt[v])+')'}})})}
- (pre||preloadShare(e,ids)).then(function(R){return loadImg(THM[e.type]||'theme-marigold.webp').then(function(t){R.thm=t;return loadImg('car-icon.png')}).then(function(ci){R.car=ci;return R})}).then(function(R){
+ (pre||preloadShare(e,ids)).then(function(R){return loadImg(THM[e.type]||'theme-marigold.webp').then(function(t){R.thm=t;return loadImg('car-icon.png')}).then(function(ci){R.car=ci;return loadImg('share-mandir.webp').catch(function(){return null})}).then(function(mi){R.mnd=mi;return R})}).then(function(R){
  var S=2,W=600,P=32,c=document.createElement('canvas'),x=c.getContext('2d'),F='system-ui,-apple-system,"Segoe UI","Noto Sans Gujarati",sans-serif';
  var col=getComputedStyle(document.querySelector('.ev.t-'+e.type)||document.body).getPropertyValue('--c').trim()||'#E8780E';
- var PH=400,BH=80,H=PH+P+56+24;L.forEach(function(r){H+=r.gap?16:r.th?44:r.day?70:r.sum?36+34*r.sum.length:r.h?50:r.s?54:42});
+ var PH=400,BH=80,FH=110,H=PH+P+56+24+FH;L.forEach(function(r){H+=r.gap?16:r.th?44:r.day?70:r.sum?36+34*r.sum.length:r.h?50:r.s?54:42});
  c.width=W*S;c.height=H*S;x.scale(S,S);x.fillStyle='#ffffff';x.fillRect(0,0,W,H);if(R.thm){var tk=Math.max(W/R.thm.width,(H-PH)/R.thm.height);x.drawImage(R.thm,(W-R.thm.width*tk)/2,PH,R.thm.width*tk,R.thm.height*tk);var wg=x.createLinearGradient(0,PH,W,PH);wg.addColorStop(0,'rgba(255,255,255,.62)');wg.addColorStop(.6,'rgba(255,255,255,.42)');wg.addColorStop(1,'rgba(255,255,255,.18)');x.fillStyle=wg;x.fillRect(0,PH,W,H-PH)}
  var g=x.createLinearGradient(0,0,W,PH);g.addColorStop(0,'#f6c27a');g.addColorStop(1,col);x.fillStyle=g;x.fillRect(0,0,W,PH);
  function cover(im,X,Y,w,h2){var k=Math.max(w/im.width,h2/im.height);x.drawImage(im,X+(w-im.width*k)/2,Y+(h2-im.height*k)/2,im.width*k,im.height*k)}
@@ -2274,6 +2274,14 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
   if(me){x.fillStyle='rgba(232,120,14,.16)';x.beginPath();if(x.roundRect)x.roundRect(X,Y+6,CW,58,10);else x.rect(X,Y+6,CW,58);x.fill();x.fillStyle=col;x.fillRect(X,Y+6,4,58)}
   x.fillStyle=me?'#7a3a00':'#1a1a1a';x.font=(me?'800':'500')+' 19px '+F;x.fillText(ev.vakta?sName(ev.vakta):(gu?'પસંદ નથી':'Not chosen'),X+10,Y+14,CW-14);
   x.fillStyle=col;x.font='600 15px '+F;x.fillText(pt,X+10,Y+40,CW-14)}
+ (function(){var yy=y,a0=-1,b0=-1;L.forEach(function(r){if(r.h&&a0<0)a0=yy;yy+=r.gap?16:r.th?44:r.day?70:r.sum?36+34*r.sum.length:r.h?50:r.s?54:42;if(r.s||r.h)b0=yy});
+  if(R.mnd&&a0>=0&&!(SER.length>1)){var X=P-12,Y=a0-4,PW=W-2*(P-12),Hh=b0-a0+12,m=R.mnd,k=PW/m.width,ih=m.height*k,o=document.createElement('canvas');o.width=PW*S;o.height=Hh*S;var ox=o.getContext('2d');ox.scale(S,S);
+   if(ih>=Hh){var kk=Math.max(PW/m.width,Hh/m.height);ox.drawImage(m,(PW-m.width*kk)/2,(Hh-m.height*kk)/2,m.width*kk,m.height*kk)}
+   else{ox.drawImage(m,0,0,PW,ih);var fg=ox.createLinearGradient(0,ih*.55,0,ih);fg.addColorStop(0,'rgba(0,0,0,1)');fg.addColorStop(1,'rgba(0,0,0,0)');ox.globalCompositeOperation='destination-in';ox.fillStyle=fg;ox.fillRect(0,0,PW,Hh)}
+   x.save();x.beginPath();if(x.roundRect)x.roundRect(X,Y,PW,Hh,18);else x.rect(X,Y,PW,Hh);x.clip();x.drawImage(o,X,Y,PW,Hh);var gg=x.createLinearGradient(X,0,X+PW,0);gg.addColorStop(0,'rgba(255,255,255,.82)');gg.addColorStop(.55,'rgba(255,255,255,.6)');gg.addColorStop(1,'rgba(255,255,255,.25)');x.fillStyle=gg;x.fillRect(X,Y,PW,Hh);x.restore();
+   x.strokeStyle='rgba(232,120,14,.45)';x.lineWidth=1.5;x.beginPath();if(x.roundRect)x.roundRect(X,Y,PW,Hh,18);else x.rect(X,Y,PW,Hh);x.stroke()}
+  var fy=H-FH,cy=fy+22;x.save();x.strokeStyle=col;x.lineWidth=1.5;x.beginPath();x.moveTo(P+40,cy);x.lineTo(W/2-22,cy);x.moveTo(W/2+22,cy);x.lineTo(W-P-40,cy);x.stroke();x.textAlign='center';x.textBaseline='middle';x.font='22px '+F;x.fillText('\u{1FAB7}',W/2,cy);x.textBaseline='top';
+  x.fillStyle='#7a3a00';x.font='800 32px '+F;x.fillText('જય શ્રી સ્વામિનારાયણ',W/2,fy+40);x.fillStyle='#9a5a20';x.font='italic 600 17px '+F;x.fillText('Jay Shree Swaminarayan',W/2,fy+82);x.restore()})();
  L.forEach(function(r){if(r.gap){y+=16;return}
   if(r.th){x.fillStyle='#888';x.font='600 16px '+F;x.fillText(r.th[0],C0,y+14);x.fillText(r.th[1],C1+10,y+14,CW);x.fillText(r.th[2],C2+10,y+14,CW);y+=44;return}
   if(r.day){x.fillStyle='rgba(60,30,10,.12)';x.fillRect(P,y,W-P*2,1);x.fillStyle='#3a2410';x.font='700 18px '+F;x.fillText(r.day,C0,y+24,124);cell(r.m,C1,y);cell(r.ev,C2,y);y+=70;return}
