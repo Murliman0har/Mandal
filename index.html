@@ -2272,7 +2272,7 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
  var pim=R.photo||R.stk;if(pim){var po=document.createElement('canvas');po.width=W*S;po.height=PH*S;var px=po.getContext('2d');px.scale(S,S);var pk=Math.max(W/pim.width,PH/pim.height);px.drawImage(pim,(W-pim.width*pk)/2,(PH-pim.height*pk)/2,pim.width*pk,pim.height*pk);
   var pf=px.createLinearGradient(0,0,0,PH);pf.addColorStop(0,'rgba(0,0,0,1)');pf.addColorStop(.55,'rgba(0,0,0,1)');pf.addColorStop(1,'rgba(0,0,0,0)');px.globalCompositeOperation='destination-in';px.fillStyle=pf;px.fillRect(0,0,W,PH);x.drawImage(po,0,0,W,PH)}
  var SF='"Cormorant Garamond",Georgia,"Noto Serif Gujarati",serif';
- x.textBaseline='top';var topic=String(evTypeLabel(e)).toUpperCase();x.fillStyle=GOLD;x.font='600 16px '+F;try{x.letterSpacing='3px'}catch(z){}x.fillText(topic,P,PH-50);try{x.letterSpacing='0px'}catch(z){}
+ x.textBaseline='top';var topic=String(evTypeLabel(e)).toUpperCase();x.fillStyle=GOLD;x.font='700 22px '+F;try{x.letterSpacing='4px'}catch(z){}x.fillText(topic,P,PH-58);try{x.letterSpacing='0px'}catch(z){}
  var y=PH-24;
  var ttl=title&&title!==evTypeLabel(e)?title:evTypeLabel(e),tf=44;x.font='700 '+tf+'px '+SF;while(tf>26&&x.measureText(ttl).width>W-P*2){tf-=2;x.font='700 '+tf+'px '+SF}x.fillStyle='#5a1f12';x.fillText(ttl,P,y+4);y+=24+P+56-24;
  var C0=P,C1=P+130,C2=C1+(W-P-C1)/2,CW=(W-P-C1)/2-6;
