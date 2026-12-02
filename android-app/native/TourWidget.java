@@ -12,7 +12,7 @@ public class TourWidget extends AppWidgetProvider {
   }
   @Override public void onReceive(Context c, Intent i) {
     if ("com.saints.tour.TICK".equals(i.getAction())) {
-      TourSync.updateWidgets(c);
+      TourSync.refreshWidgets(c);
       long last = TourSync.sp(c).getLong("synced", 0);
       if (System.currentTimeMillis() - last > 20 * 60000L) TourSync.syncAsync(c);
     } else super.onReceive(c, i);

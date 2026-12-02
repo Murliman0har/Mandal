@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -33,7 +34,7 @@ public class TourSync {
     final Context app = c.getApplicationContext();
     new Thread(new Runnable() { public void run() {
       try { sync(app); } catch (Exception ex) { }
-      updateWidgets(app);
+      refreshWidgets(app);
     }}).start();
   }
 
@@ -89,6 +90,7 @@ public class TourSync {
           else if (!type.isEmpty()) title = Character.toUpperCase(type.charAt(0)) + type.substring(1);
         }
         v.multi = !endDate.equals(date);
+        v.phone = e.optString("phone", "").replaceAll("[^+\\d]", ""); v.yajman = e.optString("yajman", ""); v.date = date;
         v.label = title; v.title = title; v.type = type; v.st = st; v.en = en; v.place = e.optString("place", "");
         if (st.isEmpty()) v.start = Math.max(v.start, 0);
         v.label = (st.isEmpty() ? "" : st + "  ") + v.label;
@@ -117,63 +119,78 @@ public class TourSync {
     for (String[] x : m) if (x[0].equals(t)) return x[1];
     return t == null || t.isEmpty() ? "Programme" : Character.toUpperCase(t.charAt(0)) + t.substring(1);
   }
+  static String tileName(String t) {
+    String[][] m = {{"vastu","vastu_tile"},{"katha","katha_tile"},{"parayan","parayan_tile"},{"pravachan","pravachan_tile"},{"padramani","padramani_tile"},{"sabha","utsav_tile"},{"rasotsav","ras_tile"},{"outing","outing_tile"},{"flight","flight_tile"},{"car","shift_bg"},{"rest","rest_bg"},{"pothiyatra","aarti_bg"}};
+    for (String[] x : m) if (x[0].equals(t)) return x[1];
+    return "other_bg";
+  }
   static String inWords(long ms) {
     long m = ms / 60000L;
     if (m < 60) return Math.max(m, 1) + " min";
     if (m < 48 * 60) return (m / 60) + " h" + (m % 60 > 0 && m < 10 * 60 ? " " + (m % 60) + " min" : "");
     return (m / 1440) + " days";
   }
+  static String clock(long t) { return new SimpleDateFormat("h:mm a", Locale.ENGLISH).format(new Date(t)); }
 
+  // Cards for the swipe widget: the running programme first (if any), then the next ones.
+  static List<Ev> cards(Context c) {
+    long now = System.currentTimeMillis();
+    List<Ev> all = upcoming(c), out = new ArrayList<Ev>();
+    Ev run = null;
+    for (Ev e : all) {
+      if (!e.multi && !e.st.isEmpty() && e.start <= now && e.end >= now) { run = e; e.now = true; break; }
+    }
+    if (run != null) out.add(run);
+    for (Ev e : all) {
+      if (e == run || e.start <= now) continue;
+      out.add(e);
+      if (out.size() >= 8) break;
+    }
+    return out;
+  }
+
+  static void scheduleTick(Context c) {
+    try {
+      Intent ti = new Intent(c, TourWidget.class); ti.setAction("com.saints.tour.TICK");
+      ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).setAndAllowWhileIdle(AlarmManager.RTC, System.currentTimeMillis() + 3 * 60000L,
+        PendingIntent.getBroadcast(c, 77, ti, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+    } catch (Exception ex) { }
+  }
+
+  // Quick refresh: keeps the swipe position, just reloads the cards.
+  public static void refreshWidgets(Context c) {
+    try {
+      AppWidgetManager m = AppWidgetManager.getInstance(c);
+      int[] ids = m.getAppWidgetIds(new ComponentName(c, TourWidget.class));
+      if (ids.length == 0) return;
+      m.notifyAppWidgetViewDataChanged(ids, R.id.wstack);
+      scheduleTick(c);
+    } catch (Exception ex) { }
+  }
+
+  // Full set-up of the widget (adapter, tap actions, empty message).
   public static void updateWidgets(Context c) {
     try {
       AppWidgetManager m = AppWidgetManager.getInstance(c);
       int[] ids = m.getAppWidgetIds(new ComponentName(c, TourWidget.class));
       if (ids.length == 0) return;
       boolean signed = !sp(c).getString("pass", "").isEmpty();
-      long now = System.currentTimeMillis();
-      Ev run = null, next = null;
-      for (Ev e : upcoming(c)) {
-        if (!e.multi && !e.st.isEmpty() && e.start <= now && e.end >= now) { if (run == null) run = e; }
-        else if (e.start > now) { if (next == null) next = e; }
-        if (run != null && next != null) break;
-      }
-      Ev shown = run != null ? run : next;
-      RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.tour_widget);
-      if (shown == null) {
-        rv.setViewVisibility(R.id.wcard, android.view.View.GONE);
-        rv.setViewVisibility(R.id.wempty, android.view.View.VISIBLE);
+      for (int id : ids) {
+        RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.tour_widget);
+        Intent si = new Intent(c, TourListService.class);
+        si.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        si.setData(Uri.parse(si.toUri(Intent.URI_INTENT_SCHEME)));
+        rv.setRemoteAdapter(R.id.wstack, si);
+        rv.setEmptyView(R.id.wstack, R.id.wempty);
         rv.setTextViewText(R.id.wempty, signed ? "No upcoming programmes" : "Open the app and sign in once");
-        rv.setInt(R.id.wroot, "setBackgroundResource", R.drawable.widget_bg);
-      } else {
-        boolean isNow = shown == run;
-        int col = typeColor(shown.type);
-        double lum = (0.299 * ((col >> 16) & 255) + 0.587 * ((col >> 8) & 255) + 0.114 * (col & 255)) / 255.0;
-        int rt = lum > 0.6 ? 0xFF3A2E00 : 0xFFFFFFFF;
-        rv.setViewVisibility(R.id.wcard, android.view.View.VISIBLE);
-        rv.setViewVisibility(R.id.wempty, android.view.View.GONE);
-        rv.setInt(R.id.wroot, "setBackgroundResource", isNow ? R.drawable.widget_bg_now : R.drawable.widget_bg);
-        rv.setInt(R.id.wrail, "setBackgroundColor", col);
-        rv.setTextColor(R.id.r1, rt); rv.setTextColor(R.id.r2, rt);
-        rv.setTextViewText(R.id.r1, shown.st.isEmpty() ? "All day" : shown.st);
-        rv.setTextViewText(R.id.r2, isNow ? (shown.en.isEmpty() ? "" : shown.en) : dayWord(shown.start));
-        rv.setTextViewText(R.id.wtag, typeName(shown.type));
-        rv.setTextViewText(R.id.wpill, isNow ? "NOW" : "NEXT");
-        rv.setInt(R.id.wpill, "setBackgroundResource", isNow ? R.drawable.pill_now : R.drawable.pill_next);
-        rv.setTextColor(R.id.wpill, isNow ? 0xFFFFFFFF : 0xFF16202E);
-        rv.setTextViewText(R.id.wtitle, shown.title.isEmpty() ? typeName(shown.type) : shown.title);
-        String sub = (shown.place.isEmpty() ? "" : shown.place + " · ") + (isNow ? "ends in " + inWords(shown.end - now) : "in " + inWords(shown.start - now));
-        rv.setTextViewText(R.id.wsub, sub);
-        if (isNow && shown.end > shown.start) {
-          rv.setViewVisibility(R.id.wprog, android.view.View.VISIBLE);
-          rv.setProgressBar(R.id.wprog, 100, (int) Math.min(100, Math.max(0, (now - shown.start) * 100 / (shown.end - shown.start))), false);
-        } else rv.setViewVisibility(R.id.wprog, android.view.View.GONE);
+        Intent ai = new Intent(c, ActionActivity.class);
+        rv.setPendingIntentTemplate(R.id.wstack, PendingIntent.getActivity(c, 5, ai, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        Intent li = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        if (li != null) rv.setOnClickPendingIntent(R.id.wempty, PendingIntent.getActivity(c, 0, li, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        m.updateAppWidget(id, rv);
       }
-      Intent li = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-      if (li != null) rv.setOnClickPendingIntent(R.id.wroot, PendingIntent.getActivity(c, 0, li, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-      for (int id : ids) m.updateAppWidget(id, rv);
-      Intent ti = new Intent(c, TourWidget.class); ti.setAction("com.saints.tour.TICK");
-      ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).setAndAllowWhileIdle(AlarmManager.RTC, now + 3 * 60000L,
-        PendingIntent.getBroadcast(c, 77, ti, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+      m.notifyAppWidgetViewDataChanged(ids, R.id.wstack);
+      scheduleTick(c);
     } catch (Exception ex) { }
   }
 

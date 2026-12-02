@@ -50,6 +50,8 @@ jobs:
           cp native/*.java android/app/src/main/java/com/saints/tour/
           cp -r native/res/* android/app/src/main/res/
           python3 native/patch_manifest.py
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          for f in vastu-tile katha-tile parayan-tile pravachan-tile padramani-tile utsav-tile ras-tile outing-tile flight-tile shift-bg other-bg rest-bg aarti-bg; do if [ -f ../$f.webp ]; then cp ../$f.webp android/app/src/main/res/drawable-nodpi/$(echo $f | tr - _).webp; fi; done
       - name: Build APK
         working-directory: android-app/android
         run: ./gradlew assembleDebug --no-daemon
