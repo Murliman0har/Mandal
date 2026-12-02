@@ -54,7 +54,22 @@ jobs:
           for f in vastu-tile katha-tile parayan-tile pravachan-tile padramani-tile utsav-tile ras-tile outing-tile flight-tile shift-bg other-bg rest-bg aarti-bg; do if [ -f ../$f.webp ]; then cp ../$f.webp android/app/src/main/res/drawable-nodpi/$(echo $f | tr - _).webp; fi; done
       - name: Build APK
         working-directory: android-app/android
-        run: ./gradlew assembleDebug --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log
+      - name: Save error log
+        if: failure()
+        run: |
+          mkdir -p /tmp/lg
+          (grep -nE "error:|error\\b|FAILED|What went wrong|AAPT|Execution failed|cannot find symbol|warning: \\[" android-app/build.log | head -60; echo ----; tail -60 android-app/build.log) > /tmp/lg/build-error.txt || true
+          git config user.name "build-bot"; git config user.email "bot@users.noreply.github.com"
+          git checkout --orphan build-log
+          git rm -rf . -q || true
+          cp /tmp/lg/build-error.txt build-error.txt
+          git add build-error.txt
+          git commit -q -m "build error log"
+          git push -f origin build-log
       - uses: actions/upload-artifact@v4
         with:
           name: tour-app-apk
