@@ -16,7 +16,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - name: Create Android project
         working-directory: android-app
+        shell: bash
         run: |
+          set -ex
           OWNER=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
           REPO="${{ github.event.repository.name }}"
           HOST="$OWNER.github.io"
@@ -27,9 +29,8 @@ jobs:
           JSON
           npm install
           npx cap add android
-          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do n=${d%%:*}; s=${d##*:}; mkdir -p android/app/src/main/res/mipmap-$n; convert ../icon-512.png -resize ${s}x${s} android/app/src/main/res/mipmap-$n/ic_launcher.png; cp android/app/src/main/res/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_round.png; cp android/app/src/main/res/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_foreground.png; done
-          rm -f android/app/src/main/res/mipmap-anydpi-v26/*.xml
+          for n in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p android/app/src/main/res/mipmap-$n; for f in ic_launcher ic_launcher_round ic_launcher_foreground; do cp ../icon-512.png android/app/src/main/res/mipmap-$n/$f.png; done; done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml android/app/src/main/res/drawable/ic_launcher_background.xml
           # open personal links in the app
           python3 - "$HOST" "/$REPO/" <<'PY'
           import sys
