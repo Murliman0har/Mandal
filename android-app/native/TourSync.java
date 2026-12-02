@@ -56,7 +56,7 @@ public class TourSync {
     scheduleAlarms(c);
   }
 
-  static class Ev { long start, end; String label, place, type, title, st, en; }
+  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date; boolean multi, now; }
 
   static List<Ev> upcoming(Context c) {
     List<Ev> out = new ArrayList<Ev>();
