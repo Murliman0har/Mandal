@@ -65,7 +65,8 @@ public class TourListService extends RemoteViewsService {
         if (call) rv.setOnClickFillInIntent(R.id.ib1, fill("tel", e.phone));
         if (wa) rv.setOnClickFillInIntent(R.id.ib2, fill("wa", e.phone.replaceAll("[^\\d]", "")));
         if (pin) rv.setOnClickFillInIntent(R.id.ib3, fill("map", e.place));
-        rv.setOnClickFillInIntent(R.id.ibody, fill("open", null));
+        rv.setOnClickFillInIntent(R.id.ibody, fill("open", e.id));
+        rv.setOnClickFillInIntent(R.id.iroot, fill("open", e.id));
       } catch (Exception ex) { }
       return rv;
     }

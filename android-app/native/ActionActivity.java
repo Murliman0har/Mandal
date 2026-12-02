@@ -25,6 +25,7 @@ public class ActionActivity extends Activity {
           m.partiallyUpdateAppWidget(id, rv);
         }
       } else {
+        if (v != null && !v.isEmpty()) TourSync.sp(this).edit().putString("openEv", v).apply();
         Intent li = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (li != null) startActivity(li);
       }

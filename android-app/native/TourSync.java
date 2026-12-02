@@ -38,25 +38,32 @@ public class TourSync {
     }}).start();
   }
 
-  static void sync(Context c) throws Exception {
-    String pass = sp(c).getString("pass", "");
-    if (pass.isEmpty()) return;
-    HttpURLConnection h = (HttpURLConnection) new URL(API).openConnection();
+  static String post(String fn, JSONObject body) throws Exception {
+    HttpURLConnection h = (HttpURLConnection) new URL("https://ootwnvkrnidjhmnhuvfz.supabase.co/rest/v1/rpc/" + fn).openConnection();
     h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(15000); h.setReadTimeout(20000);
     h.setRequestProperty("apikey", KEY); h.setRequestProperty("Authorization", "Bearer " + KEY);
     h.setRequestProperty("Content-Type", "application/json");
     OutputStream o = h.getOutputStream();
-    o.write(new JSONObject().put("p_passcode", pass).toString().getBytes("UTF-8")); o.close();
-    if (h.getResponseCode() != 200) return;
+    o.write(body.toString().getBytes("UTF-8")); o.close();
+    if (h.getResponseCode() != 200) return null;
     BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"));
     StringBuilder sb = new StringBuilder(); String ln;
     while ((ln = r.readLine()) != null) sb.append(ln);
     r.close();
-    sp(c).edit().putString("data", sb.toString()).putLong("synced", System.currentTimeMillis()).apply();
+    return sb.toString();
+  }
+
+  static void sync(Context c) throws Exception {
+    String pass = sp(c).getString("pass", "");
+    if (pass.isEmpty()) return;
+    JSONObject body = new JSONObject().put("p_passcode", pass);
+    String st = post("get_tour_state", body);
+    if (st != null) sp(c).edit().putString("data", st).putLong("synced", System.currentTimeMillis()).apply();
+    try { String nf = post("get_notif", body); if (nf != null) sp(c).edit().putString("cfg", nf).apply(); } catch (Exception ex) { }
     scheduleAlarms(c);
   }
 
-  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date; boolean multi, now; }
+  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date, id; boolean multi, now; }
 
   static List<Ev> upcoming(Context c) {
     List<Ev> out = new ArrayList<Ev>();
@@ -90,6 +97,7 @@ public class TourSync {
           else if (!type.isEmpty()) title = Character.toUpperCase(type.charAt(0)) + type.substring(1);
         }
         v.multi = !endDate.equals(date);
+        v.id = e.optString("id", "");
         v.phone = e.optString("phone", "").replaceAll("[^+\\d]", ""); v.yajman = e.optString("yajman", ""); v.date = date;
         v.label = title; v.title = title; v.type = type; v.st = st; v.en = en; v.place = e.optString("place", "");
         if (st.isEmpty()) v.start = Math.max(v.start, 0);
@@ -207,23 +215,55 @@ public class TourSync {
     } catch (Exception ex) { }
   }
 
+  static String resolveText(String t, Ev e) {
+    return t.replace("{title}", e.title.isEmpty() ? typeName(e.type) : e.title).replace("{place}", e.place)
+      .replace("{time}", clock(e.start)).replace("{yajman}", e.yajman).replace("{type}", typeName(e.type));
+  }
+
   static void scheduleAlarms(Context c) {
     try {
       cancelAlarms(c);
       AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
       long now = System.currentTimeMillis();
+      JSONObject types = null;
+      try { types = new JSONObject(sp(c).getString("cfg", "{}")).optJSONObject("types"); } catch (Exception x) { }
+      JSONObject prefs = new JSONObject();
+      try { prefs = new JSONObject(sp(c).getString("prefs", "{}")); } catch (Exception x) { }
       Set<String> codes = new HashSet<String>();
       int n = 0;
       for (Ev e : upcoming(c)) {
-        long at = e.start - 30 * 60 * 1000L;
-        if (at < now || e.start > now + 48L * 3600000L) continue;
-        if (n++ >= 40) break;
-        int code = (int) (e.start / 60000L % 1000000L) * 31 + n;
-        Intent i = new Intent(c, NotifyReceiver.class);
-        i.putExtra("t", "In 30 minutes"); i.putExtra("x", e.label + (e.place.isEmpty() ? "" : " · " + e.place)); i.putExtra("c", code);
-        PendingIntent pi = PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-        codes.add(String.valueOf(code));
+        if (e.start > now + 48L * 3600000L) break;
+        JSONObject p = prefs.optJSONObject(e.type);
+        boolean notify = p == null || p.optBoolean("n", true);
+        boolean sound = notify && (p == null || p.optBoolean("s", true));
+        if (!notify) continue;
+        List<JSONObject> list = new ArrayList<JSONObject>();
+        if (types != null && types.has(e.type)) {
+          JSONArray al = types.optJSONArray(e.type);
+          if (al != null) for (int i = 0; i < al.length(); i++) { JSONObject a = al.optJSONObject(i); if (a != null) list.add(a); }
+        } else {
+          list.add(new JSONObject().put("a", "s").put("m", 30).put("text", "").put("id", "d"));
+        }
+        for (JSONObject a : list) {
+          boolean endA = "e".equals(a.optString("a", "s"));
+          if (endA ? e.en.isEmpty() : e.st.isEmpty()) continue;
+          int m = a.optInt("m", 0);
+          long at = (endA ? e.end : e.start) - m * 60000L;
+          if (at <= now || at > now + 48L * 3600000L) continue;
+          if (n++ >= 80) break;
+          int code = (e.id + "|" + a.optString("id", "") + "|" + (endA ? "e" : "s") + m).hashCode();
+          String phrase = endA ? (m > 0 ? "ends in " + m + " min" : "has ended")
+            : (m > 0 ? "starts in " + (m >= 60 && m % 60 == 0 ? (m / 60) + (m == 60 ? " hour" : " hours") : m + " min") : "is starting now");
+          Intent i = new Intent(c, NotifyReceiver.class);
+          i.putExtra("ty", e.type);
+          i.putExtra("ti", e.title.isEmpty() ? typeName(e.type) : e.title);
+          i.putExtra("bd", typeName(e.type) + " · " + phrase + (e.place.isEmpty() ? "" : " · " + e.place));
+          i.putExtra("sp", sound ? resolveText(a.optString("text", ""), e) : "");
+          i.putExtra("ev", e.id); i.putExtra("c", code);
+          PendingIntent pi = PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+          codes.add(String.valueOf(code));
+        }
       }
       sp(c).edit().putStringSet("codes", codes).apply();
     } catch (Exception ex) { }

@@ -1520,6 +1520,7 @@ function openVoice(){
  rpc('get_tour_pic',{p_passcode:getPass(),p_id:'voice_tune'}).then(function(d){data=d||'';draw()}).catch(function(){data='';draw()})}
 function remEl(){
  var box=h('div',{class:'rem'});
+ if(isApp()){if(ui.authed)box.append(bellBtn('','Notifications',openNotif));return box}
  if(!REMINDERS_READY||!ui.authed||ui.offline)return box;
  var ASK='Remind me 5 minutes before events';
  if(ui.rem==='unsupported'){if(isIOS()&&!standalone())box.append(bellBtn('',ASK,function(){ui.remMsg='On iPhone: tap Share, then Add to Home Screen, and open the app from there.';render()}))}
@@ -2101,7 +2102,7 @@ function touchDevice(){var pw=getPass();if(!pw||!ui.authed||_devBusy||!navigator
   if(r==='removed'&&getPass()===pw){setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}
    alert(lang==='gu'?'આ ફોનને એડમિને દૂર કર્યો છે. વધુ માહિતી માટે એડમિનનો સંપર્ક કરો.':'The admin has removed this phone from the app. Please contact the admin.');location.replace(location.pathname)}
  }).catch(function(){}).then(function(){_devBusy=false})}
-setTimeout(function(){try{window.TourBridge&&TourBridge.setPass(getPass())}catch(x){}},800);setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
+setTimeout(function(){try{window.TourBridge&&TourBridge.setPass(getPass());window.TourBridge&&TourBridge.setPrefs&&TourBridge.setPrefs(JSON.stringify(nPrefs()))}catch(x){}},800);setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')touchDevice()});
 function devAgo(t){var s=(Date.now()-new Date(t).getTime())/1000;if(s<600)return 'Online now';if(s<3600)return 'Last seen '+Math.round(s/60)+' min ago';if(s<86400)return 'Last seen '+Math.round(s/3600)+(Math.round(s/3600)===1?' hour ago':' hours ago');
  var d=new Date(t),y=new Date();y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return 'Last seen yesterday, '+d.toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit',hour12:true});
@@ -2148,6 +2149,55 @@ function openDevices(){
   h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'Devices'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
   h('p',{class:'note',style:'margin:0',text:'Which phones are signed in on each saint\'s link. "Online now" means used in the last 10 minutes. Remove signs a phone out for good.'}),body);
  modal.append(form);document.body.append(modal);backable(modal);load()}
+
+// Notifications page (shown in the Android app): every saint sets notification/sound per type; admin also sets the alerts and spoken text.
+var NTYPES=[['parayan','Parayan','#C62828'],['katha','Katha','#A21C5B'],['pothiyatra','Aarti Niyam','#D4A017'],['padramani','Padramani','#E8780E'],['vastu','Vastu','#FFDC3C'],['sabha','Utsav','#E8589A'],['rasotsav','Rasotsav','#C0392B'],['pravachan','Pravachan','#7A5AF8'],['lunch','Meal','#8C8C8C'],['rest','Rest','#8C8C8C'],['outing','Outing','#2F8F6B'],['flight','Flight','#2BA3DF'],['car','Mandir shift','#3F67D6'],['other','Other','#2F6F6B']];
+function isApp(){return !!window.TourBridge}
+function nPrefs(){var p={};try{p=JSON.parse(localStorage.getItem('notifPrefs')||'{}')||{}}catch(x){}return p}
+function nSavePrefs(p){try{localStorage.setItem('notifPrefs',JSON.stringify(p))}catch(x){}try{window.TourBridge&&TourBridge.setPrefs(JSON.stringify(p))}catch(x){}}
+function nSample(t){return String(t||'').replace(/\{title\}/g,'Rampar').replace(/\{place\}/g,'Ramparvekra').replace(/\{time\}/g,'7:40 AM').replace(/\{yajman\}/g,'Laji devji kerai').replace(/\{type\}/g,'Vastu')}
+function nSpeak(t){t=nSample(t).trim();if(!t)return;try{if(window.TourBridge&&TourBridge.speak){TourBridge.speak(t);return}}catch(x){}try{var u=new SpeechSynthesisUtterance(t);u.lang=/[઀-૿]/.test(t)?'gu-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(x){}}
+function openNotif(){
+ var prefs=nPrefs(),cfg={types:{}},loaded=false,open={},msg='',dirty=false,failed=false;
+ var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Notifications'}),body=h('div',{style:'display:flex;flex-direction:column;gap:8px'});
+ function pf(t){var p=prefs[t]||{};return{n:p.n!==false,s:p.s!==false}}
+ function setPf(t,k,v){var p=pf(t);p[k]=v;prefs[t]=p;nSavePrefs(prefs);draw()}
+ function allPf(v){NTYPES.forEach(function(x){prefs[x[0]]={n:v,s:v}});nSavePrefs(prefs);draw()}
+ function sw(on,dis,fn,label){var b=h('button',{type:'button',role:'switch','aria-checked':on?'true':'false','aria-label':label,style:'justify-self:center;width:42px;height:24px;border-radius:99px;border:0;padding:0;position:relative;cursor:pointer;background:'+(on?'#0B7A43':'#C5CCD6')+(dis?';opacity:.4':'')});
+  b.append(h('span',{style:'position:absolute;top:3px;left:'+(on?'21px':'3px')+';width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)'}));if(!dis)b.onclick=fn;return b}
+ function addAlert(t,a,m){var l=cfg.types[t]=cfg.types[t]||[];l.push({id:Math.random().toString(36).slice(2,8),a:a,m:m,text:''});dirty=true;msg='';draw()}
+ function whenLabel(x){var m=x.m||0;if(x.a==='e')return m?m+' min before end':'At end';return m?(m>=60&&m%60===0?(m/60)+(m===60?' hour':' hours'):m+' min')+' before':'At start'}
+ function ins(ta,x,tok){var s=ta.selectionStart==null?ta.value.length:ta.selectionStart,e=ta.selectionEnd==null?s:ta.selectionEnd;ta.value=ta.value.slice(0,s)+tok+ta.value.slice(e);x.text=ta.value;dirty=true;ta.focus();try{ta.selectionStart=ta.selectionEnd=s+tok.length}catch(z){}}
+ function editor(t){var box=h('div',{style:'padding:4px 12px 12px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line)'}),l=cfg.types[t];
+  if(!l)box.append(h('p',{class:'note',style:'margin:6px 0 0',text:'Not set yet: the phone gives one silent reminder 30 minutes before. Add an alert below to change that.'}));
+  (l||[]).forEach(function(x,i){var ta=h('textarea',{rows:'2',placeholder:'What should the phone say? e.g. {title} starts in 10 minutes',style:'width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;resize:none;background:var(--surface);color:var(--fg)'});ta.value=x.text||'';
+   ta.addEventListener('input',function(){x.text=ta.value;dirty=true});
+   var chips=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'});['{title}','{place}','{time}','{yajman}'].forEach(function(tok){chips.append(h('button',{type:'button',class:'btn sm',style:'padding:2px 8px;font-size:12px',onclick:function(){ins(ta,x,tok)}},tok))});
+   box.append(h('div',{style:'display:flex;flex-direction:column;gap:6px'},
+    h('div',{class:'row',style:'align-items:center;flex-wrap:nowrap'},h('span',{style:'font-weight:700;font-size:13px;background:#FFF3E6;color:#C2410C;border:1px solid #F5CFA8;padding:3px 10px;border-radius:99px',text:whenLabel(x)}),h('span',{style:'flex:1'}),
+     h('button',{type:'button',class:'btn sm','aria-label':'Play',onclick:function(){nSpeak(ta.value)}},'▶'),
+     h('button',{type:'button',class:'btn sm danger','aria-label':'Delete',onclick:function(){l.splice(i,1);dirty=true;draw()}},'🗑')),ta,chips))});
+  var add=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;align-items:center'},h('span',{class:'faint',style:'width:100%;font-size:12px',text:'Add a notification'}));
+  [['At start','s',0],['5 min before','s',5],['10 min before','s',10],['15 min before','s',15],['30 min before','s',30],['1 hour before','s',60],['At end','e',0],['5 min before end','e',5]].forEach(function(o){add.append(h('button',{type:'button',class:'btn sm',style:'border-style:dashed;color:#C2410C',onclick:function(){addAlert(t,o[1],o[2])}},'+ '+o[0]))});
+  add.append(h('button',{type:'button',class:'btn sm',style:'border-style:dashed;color:#C2410C',onclick:function(){var v=prompt('Minutes before the start (0 = at start)','20');if(v===null)return;var m=parseInt(v,10);if(isNaN(m)||m<0||m>1440){alert('Please enter a number between 0 and 1440.');return}addAlert(t,'s',m)}},'+ Custom…'));
+  box.append(add);return box}
+ function draw(){var sc=modal.scrollTop;body.textContent='';requestAnimationFrame(function(){modal.scrollTop=sc});
+  body.append(h('div',{style:'display:grid;grid-template-columns:1fr 70px 70px;font-size:11.5px;font-weight:700;color:var(--muted);text-align:center;padding:0 12px'},h('span',{style:'text-align:left'}),h('span',{text:'Notification'}),h('span',{text:'Sound'})));
+  var card=h('div',{style:'background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden'});
+  NTYPES.forEach(function(x,i){var t=x[0],p=pf(t),n=(cfg.types[t]||[]).length;
+   var row=h('div',{style:'display:grid;grid-template-columns:1fr 70px 70px;align-items:center;padding:10px 12px;'+(i?'border-top:1px solid var(--line)':'')},
+    h('div',{style:'display:flex;align-items:center;gap:9px;font-weight:600;min-width:0'+(ui.admin?';cursor:pointer':''),onclick:ui.admin?function(){open[t]=!open[t];draw()}:null},h('span',{style:'width:12px;height:12px;border-radius:50%;flex:none;background:'+x[2]}),h('span',{text:x[1]}),ui.admin?h('span',{class:'faint',style:'font-size:12px;font-weight:700',text:(n?n+' alert'+(n>1?'s':''):'default')+(open[t]?' ▴':' ▾')}):null),
+    sw(p.n,false,function(){setPf(t,'n',!p.n)},x[1]+' notification'),sw(p.n&&p.s,!p.n,function(){setPf(t,'s',!p.s)},x[1]+' sound'));
+   card.append(row);if(ui.admin&&open[t]){card.append(loaded?editor(t):h('p',{class:'note',style:'margin:0;padding:8px 12px',text:failed?'Could not load. Check your connection.':'Loading'}))}});
+  body.append(card,h('div',{class:'row'},h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(true)}},'All on'),h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(false)}},'All off')),
+   h('p',{class:'note',style:'margin:0',text:'Sound plays the voice message for that alert. Your choices are saved on this phone.'}));
+  if(ui.admin)body.append(h('button',{class:'btn pri',type:'button',style:'width:100%',onclick:save},dirty?'Save alerts':'Save'),msg?h('p',{class:'note',style:'margin:0',text:msg}):null)}
+ function save(){if(!loaded){msg='Not loaded yet.';draw();return}msg='Saving';draw();rpc('admin_set_notif',{p_passcode:getPass(),p_cfg:cfg}).then(function(){dirty=false;msg='Saved. Phones pick it up the next time the app syncs.';nSavePrefs(prefs);draw()}).catch(function(e){msg=adminErr(e);draw()})}
+ modal.append(h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-bottom:8px'},h('h2',{style:'margin:0',text:'🔔 Notifications'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){if(dirty&&!confirm('Close without saving your changes?'))return;modal.remove()}},'×')),body);
+ var wrap=h('div',{class:'form'});wrap.append(modal.firstChild,body);modal.append(wrap);document.body.append(modal);backable(modal);draw();
+ if(ui.admin)rpc('get_notif',{p_passcode:getPass()}).then(function(c){cfg=c&&typeof c==='object'?c:{};if(!cfg.types)cfg.types={};loaded=true;draw()}).catch(function(){failed=true;draw()})}
+function appOpenEv(){var id='';try{id=window.TourBridge&&TourBridge.takeOpen?TourBridge.takeOpen():''}catch(x){}if(!id)return;var e=((state&&state.events)||[]).filter(function(x){return x.id===id})[0];if(!e)return;goDay(e.date);setTimeout(function(){var el=document.querySelector('[data-eid="'+id+'"]');if(el)el.scrollIntoView({block:'center',behavior:'smooth'})},400)}
+setTimeout(appOpenEv,2500);setTimeout(appOpenEv,6000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(appOpenEv,300)});
 
 function buildDoc(){
  var css=document.getElementById('css').textContent,code=document.getElementById('app').textContent;

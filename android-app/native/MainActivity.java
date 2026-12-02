@@ -11,6 +11,13 @@ public class MainActivity extends BridgeActivity {
   public static class Hook {
     Context c; Hook(Context c) { this.c = c.getApplicationContext(); }
     @JavascriptInterface public void setPass(String p) { TourSync.setPass(c, p); }
+    @JavascriptInterface public void setPrefs(String j) { TourSync.sp(c).edit().putString("prefs", j == null ? "{}" : j).apply(); TourSync.syncAsync(c); }
+    @JavascriptInterface public void speak(String s) { if (s != null && !s.isEmpty()) Speak.say(c, s, null); }
+    @JavascriptInterface public String takeOpen() {
+      String v = TourSync.sp(c).getString("openEv", "");
+      if (!v.isEmpty()) TourSync.sp(c).edit().remove("openEv").apply();
+      return v;
+    }
   }
   @Override public void onCreate(Bundle s) {
     super.onCreate(s);
