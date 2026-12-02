@@ -43,7 +43,6 @@ public class TourListService extends RemoteViewsService {
         rv.setTextViewText(R.id.istate, e.now ? "ON" : "UPCOMING");
         rv.setTextColor(R.id.istate, col);
         rv.setViewVisibility(R.id.itoday, i > 0 ? View.VISIBLE : View.GONE);
-        rv.setTextColor(R.id.itoday, col);
         rv.setOnClickFillInIntent(R.id.itoday, fill("today", null));
         int tile = c.getResources().getIdentifier(TourSync.tileName(e.type), "drawable", c.getPackageName());
         if (tile != 0) rv.setImageViewResource(R.id.ibg, tile);
