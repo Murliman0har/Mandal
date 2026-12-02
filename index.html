@@ -1576,6 +1576,7 @@ function sideDrawer(){
   saintGroups(cnt,toggle),
   h('p',{class:'note',style:'margin:6px 0 0',text:ui.sel.length?(lang==='gu'?'આ દિવસે '+dg(shown)+' કાર્યક્રમ બતાવ્યા ('+dg(day.length)+' માંથી)':'Showing '+shown+' of '+day.length+' events on this day'):(lang==='gu'?'આ દિવસે '+dg(day.length)+' કાર્યક્રમ':day.length+' events on this day')}),
   ui.admin?h('button',{class:'btn',type:'button',style:'margin-top:10px;width:100%',onclick:function(){closeSide();openAdmin()}},(lang==='gu'?'એડમિન: લોકો અને લિંક':'Admin: people & links')):null,
+  ui.admin?h('button',{class:'btn',type:'button',style:'margin-top:8px;width:100%',onclick:function(){closeSide();openDevices()}},(lang==='gu'?'એડમિન: ઉપકરણો':'Admin: devices')):null,
   h('div',{class:'dfoot'},
    h('span',{class:'faint',text:(lang==='gu'?(ui.role==='editor'?'સંપાદક તરીકે સાઇન ઇન':'વાચક તરીકે સાઇન ઇન'):('Signed in as '+(ui.gname?ui.gname+' (':'')+(ui.admin?'admin':ui.role==='editor'?'editor':'reader')+(ui.gname?')':'')))+(ui.offline?(lang==='gu'?' · ઑફલાઇન':' · offline'):'')}),
    h('button',{class:'btn sm signout',type:'button',onclick:signOut},lang==='gu'?'સાઇન આઉટ':'Sign out')));
@@ -2081,6 +2082,71 @@ function openAdmin(){
   h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'People & links'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
   h('p',{class:'note',style:'margin:0',text:'Each saint gets their own link. Block or delete a link any time to close access. Change Reader or Editor whenever you like. An editor can be limited to chosen tours.'}),
   body);
+ modal.append(form);document.body.append(modal);backable(modal);load()}
+
+// Devices: each phone gets its own ID and checks in, so the admin can see which phones use each link.
+function devId(){var k='devId',v='';try{v=localStorage.getItem(k)||''}catch(x){}if(!v){v=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12));try{localStorage.setItem(k,v)}catch(x){}}return v}
+function devKind(){if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())return 'app';try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return 'home'}catch(x){}return 'website'}
+var _devModel=null;
+function devModel(){if(_devModel)return Promise.resolve(_devModel);var ua=navigator.userAgent||'',br=/Edg\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung Internet':/CriOS|Chrome\//.test(ua)?'Chrome':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'';
+ var base=/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(ua)?'iPhone':/Android/.test(ua)?'Android phone':/Windows/.test(ua)?'Windows PC':/Mac/.test(ua)?'Mac':/Linux/.test(ua)?'Linux PC':'Device';
+ var m=ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);if(m&&m[1]!=='K')base=m[1].trim();var av=ua.match(/Android ([\d.]+)/),iv=ua.match(/OS (\d+)_\d/);
+ var fin=function(b){_devModel=b+(av?' · Android '+av[1].split('.')[0]:iv&&/iPhone|iPad/.test(b)?' · iOS '+iv[1]:'')+(devKind()==='app'||!br?'':' · '+br);return _devModel};
+ if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues)return navigator.userAgentData.getHighEntropyValues(['model']).then(function(d){return fin(d.model?devName(d.model):base)}).catch(function(){return fin(base)});
+ return Promise.resolve(fin(base))}
+function devName(m){var t={'SM-':'Samsung ','CPH':'Oppo ','RMX':'Realme ','V2':'Vivo V2','M2':'Xiaomi M2','220':'Xiaomi 220','23':'Xiaomi 23','Pixel':'Google Pixel'};if(/^(Pixel|Redmi|POCO|Mi |Galaxy|OnePlus|Nokia|moto|Infinix|Nothing|realme|vivo|OPPO|iQOO|Samsung)/i.test(m))return m;for(var k in t)if(m.indexOf(k)===0)return k==='Pixel'?m:(t[k].trim()+' '+m);return m}
+var _devBusy=false;
+function touchDevice(){var pw=getPass();if(!pw||!ui.authed||_devBusy||!navigator.onLine)return;_devBusy=true;
+ devModel().then(function(md){return rpc('touch_device',{p_passcode:pw,p_device:devId(),p_model:md,p_kind:devKind()})}).then(function(r){
+  if(r==='removed'&&getPass()===pw){setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}
+   alert(lang==='gu'?'આ ફોનને એડમિને દૂર કર્યો છે. વધુ માહિતી માટે એડમિનનો સંપર્ક કરો.':'The admin has removed this phone from the app. Please contact the admin.');location.replace(location.pathname)}
+ }).catch(function(){}).then(function(){_devBusy=false})}
+setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')touchDevice()});
+function devAgo(t){var s=(Date.now()-new Date(t).getTime())/1000;if(s<600)return 'Online now';if(s<3600)return 'Last seen '+Math.round(s/60)+' min ago';if(s<86400)return 'Last seen '+Math.round(s/3600)+(Math.round(s/3600)===1?' hour ago':' hours ago');
+ var d=new Date(t),y=new Date();y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return 'Last seen yesterday, '+d.toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit',hour12:true});
+ if(s<7*86400)return 'Last seen '+Math.floor(s/86400)+' days ago';return 'Last seen '+d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+function devDay(t){var d=new Date(t);return d.toDateString()===new Date().toDateString()?'today':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+function openDevices(){
+ var pass=getPass(),list=[],guests=[],msg='',loading=true,othersOpen=false;
+ var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Devices'}),body=h('div',{style:'display:flex;flex-direction:column;gap:10px'});
+ function load(soft){if(!soft){loading=true;draw()}return Promise.all([rpc('admin_list_devices',{p_passcode:pass}),rpc('admin_list_guests',{p_passcode:pass})]).then(function(r){list=r[0]||[];guests=r[1]||[];loading=false;draw()}).catch(function(e){loading=false;msg=adminErr(e);draw()})}
+ function act(id,a){msg='';rpc('admin_set_device',{p_passcode:pass,p_id:id,p_action:a}).then(function(){load(true)}).catch(function(e){msg=adminErr(e);draw()})}
+ function isNew(d){return Date.now()-new Date(d.first_seen).getTime()<86400000}
+ function devRow(d){var on=Date.now()-new Date(d.last_seen).getTime()<600000,mine=d.kind===devKind()&&false;
+  var ic=d.kind==='app'||d.kind==='home'?'📱':/PC|Mac/.test(d.model||'')?'💻':'🌐',kl={app:'APP',home:'HOME SCREEN',website:'WEBSITE'}[d.kind]||'WEBSITE';
+  return h('div',{style:'display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:9px 0'+(d.removed?';opacity:.55':'')},
+   h('span',{style:'font-size:20px;width:26px;text-align:center',text:ic}),
+   h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700;font-size:14px'},(d.model||'Unknown phone')+' ',h('span',{style:'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--soft);color:var(--muted)',text:kl})),
+    h('div',{class:'faint',style:'font-size:12px'},h('span',{style:'display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:'+(on&&!d.removed?'var(--now)':'#9AA3B2')}),d.removed?'Removed · cannot open the app':devAgo(d.last_seen)+' · first used '+devDay(d.first_seen))),
+   d.removed?h('button',{class:'btn sm',type:'button',onclick:function(){act(d.id,'allow')}},'Allow again'):
+    h('button',{class:'btn sm',type:'button',style:'color:var(--accent)',onclick:function(){if(confirm('Remove '+(d.model||'this phone')+'? It will be signed out and cannot open the app again with this link.'))act(d.id,'remove')}},'Remove'))}
+ function card(s,g,ds){var act_=ds.filter(function(d){return !d.removed}),flag=act_.length>1&&act_.some(isNew);
+  var nw=act_.filter(isNew).sort(function(a,b){return a.first_seen<b.first_seen?1:-1})[0];
+  return h('div',{style:'border:1px solid '+(flag?'#F59E0B':'var(--line)')+';border-radius:14px;padding:10px 12px;background:var(--surface)'},
+   h('div',{class:'row',style:'flex-wrap:nowrap;align-items:center'},s?av(s.id):null,h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700',text:s?s.name:(g&&g.name)||'Admin password'}),h('div',{class:'faint',style:'font-size:12px',text:g?(g.role==='editor'?'Editor':'Viewer')+(g.blocked?' · link blocked':''):s?'No link yet':'Admin'})),
+    h('span',{style:'font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;'+(flag?'background:#FEF3C7;color:#B45309':'background:var(--soft)'),text:act_.length+(act_.length===1?' device':' devices')})),
+   flag?h('div',{style:'margin-top:8px;background:#FEF3C7;color:#B45309;font-size:13px;font-weight:600;padding:7px 10px;border-radius:9px',text:'⚠ New phone signed in '+devAgo(nw.first_seen).replace(/^Last seen /,'').replace('Online now','just now')}):null,
+   ds.length?ds.map(devRow):h('div',{class:'faint',style:'border-top:1px solid var(--line);padding-top:8px;margin-top:8px;font-size:13px',text:'Not signed in on any phone yet'}),
+   flag&&g?h('div',{class:'faint',style:'font-size:12px;margin-top:6px',text:'If this is not his phone, tap Remove, or change his code in People & links.'}):null)}
+ function draw(){var sc=modal.scrollTop;body.textContent='';requestAnimationFrame(function(){modal.scrollTop=sc});
+  if(msg)body.append(h('p',{class:'note',style:'margin:0',text:msg}));
+  if(loading){body.append(h('p',{class:'note',text:'Loading'}));return}
+  var bySlug={};guests.forEach(function(g){bySlug[g.slug]=g});
+  var byS={};list.forEach(function(d){var g=bySlug[d.slug],k=g&&g.saint_id?g.saint_id:d.slug;(byS[k]=byS[k]||[]).push(d)});
+  var live=list.filter(function(d){return !d.removed}),today0=live.filter(function(d){return Date.now()-new Date(d.last_seen).getTime()<86400000}).length;
+  var cards=[],flags=0;
+  orderedSaints().forEach(function(s){var g=guests.filter(function(x){return x.saint_id===s.id})[0],ds=byS[s.id]||[];var a=ds.filter(function(d){return !d.removed});if(a.length>1&&a.some(isNew))flags++;cards.push({s:s,g:g,ds:ds,rank:s.id===ME?0:a.length>1&&a.some(isNew)?-1:g?(ds.length?1:2):3})});
+  Object.keys(byS).forEach(function(k){if(!state.saints.some(function(s){return s.id===k}))cards.push({s:null,g:bySlug[k]||null,ds:byS[k],rank:2})});
+  cards.sort(function(a,b){return a.rank-b.rank});
+  var stat=function(n,l,c){return h('div',{style:'background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px'},h('div',{style:'font-family:var(--display);font-size:22px;font-weight:700;'+(c?'color:'+c:''),text:String(n)}),h('div',{class:'faint',style:'font-size:12px',text:l}))};
+  body.append(h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:8px'},stat(live.length,'devices'),stat(today0,'active today'),stat(flags,'needs a look',flags?'#B45309':'')));
+  var main=cards.filter(function(c){return c.rank<3}),rest=cards.filter(function(c){return c.rank>=3});
+  main.forEach(function(c){body.append(card(c.s,c.g,c.ds))});
+  if(rest.length){body.append(h('button',{class:'btn',type:'button',style:'width:100%',onclick:function(){othersOpen=!othersOpen;draw()}},'Saints without a link ('+rest.length+') '+(othersOpen?'▴':'▾')));if(othersOpen)rest.forEach(function(c){body.append(card(c.s,c.g,c.ds))})}}
+ var form=h('div',{class:'form'},
+  h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'Devices'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
+  h('p',{class:'note',style:'margin:0',text:'Which phones are signed in on each saint\'s link. "Online now" means used in the last 10 minutes. Remove signs a phone out for good.'}),body);
  modal.append(form);document.body.append(modal);backable(modal);load()}
 
 function buildDoc(){
