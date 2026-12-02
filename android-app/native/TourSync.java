@@ -63,7 +63,7 @@ public class TourSync {
       String d = sp(c).getString("data", "");
       if (d.isEmpty()) return out;
       JSONObject resp = new JSONObject(d);
-      String me = resp.optString("saint_id", "");
+      String me = resp.isNull("saint_id") ? "" : resp.optString("saint_id", "");
       JSONArray evs = resp.getJSONObject("data").getJSONArray("events");
       SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
       long now = System.currentTimeMillis();
