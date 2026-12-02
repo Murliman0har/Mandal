@@ -2101,7 +2101,7 @@ function touchDevice(){var pw=getPass();if(!pw||!ui.authed||_devBusy||!navigator
   if(r==='removed'&&getPass()===pw){setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}
    alert(lang==='gu'?'આ ફોનને એડમિને દૂર કર્યો છે. વધુ માહિતી માટે એડમિનનો સંપર્ક કરો.':'The admin has removed this phone from the app. Please contact the admin.');location.replace(location.pathname)}
  }).catch(function(){}).then(function(){_devBusy=false})}
-setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
+setTimeout(function(){try{window.TourBridge&&TourBridge.setPass(getPass())}catch(x){}},800);setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')touchDevice()});
 function devAgo(t){var s=(Date.now()-new Date(t).getTime())/1000;if(s<600)return 'Online now';if(s<3600)return 'Last seen '+Math.round(s/60)+' min ago';if(s<86400)return 'Last seen '+Math.round(s/3600)+(Math.round(s/3600)===1?' hour ago':' hours ago');
  var d=new Date(t),y=new Date();y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return 'Last seen yesterday, '+d.toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit',hour12:true});
@@ -2156,7 +2156,7 @@ function buildDoc(){
 var SB_URL='https://ootwnvkrnidjhmnhuvfz.supabase.co',SB_KEY='sb_publishable_wxzr5HiOqgtTXPAp7oTgDw_qFtS7dur';
 var SBH={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
 function getPass(){try{return localStorage.getItem('tourPass')||''}catch(x){return ''}}
-function setPass(v){try{if(v)localStorage.setItem('tourPass',v);else localStorage.removeItem('tourPass')}catch(x){}}
+function setPass(v){try{window.TourBridge&&TourBridge.setPass(v||'')}catch(x){}try{if(v)localStorage.setItem('tourPass',v);else localStorage.removeItem('tourPass')}catch(x){}}
 function rpc(name,body){return fetch(SB_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:SBH,body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return null}).then(function(j){if(!r.ok)throw (j||{});return j})})}
 var picCache={};
 var picDB=null;

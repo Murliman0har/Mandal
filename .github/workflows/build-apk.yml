@@ -42,6 +42,14 @@ jobs:
           open(f,'w').write(s)
           PY
           sed -i 's/versionName ".*"/versionName "1.0"/' android/app/build.gradle
+      - name: Add widget and notifications
+        working-directory: android-app
+        shell: bash
+        run: |
+          set -ex
+          cp native/*.java android/app/src/main/java/com/saints/tour/
+          cp -r native/res/* android/app/src/main/res/
+          python3 native/patch_manifest.py
       - name: Build APK
         working-directory: android-app/android
         run: ./gradlew assembleDebug --no-daemon
