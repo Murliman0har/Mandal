@@ -12,7 +12,22 @@ public class MainActivity extends BridgeActivity {
     Context c; Hook(Context c) { this.c = c.getApplicationContext(); }
     @JavascriptInterface public void setPass(String p) { TourSync.setPass(c, p); }
     @JavascriptInterface public void setPrefs(String j) { TourSync.sp(c).edit().putString("prefs", j == null ? "{}" : j).apply(); TourSync.syncAsync(c); }
-    @JavascriptInterface public void speak(String s) { if (s != null && !s.isEmpty()) Speak.say(c, s, null); }
+    @JavascriptInterface public void speak(String s) { if (s != null && !s.isEmpty()) Speak.say(c, s, null, null); }
+    @JavascriptInterface public void test() { TourSync.test(c); }
+    @JavascriptInterface public void shareImage(String b64, String title) {
+      try {
+        byte[] d = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+        java.io.File f = new java.io.File(c.getCacheDir(), "share-" + System.currentTimeMillis() + ".jpg");
+        java.io.FileOutputStream o = new java.io.FileOutputStream(f); o.write(d); o.close();
+        android.net.Uri u = androidx.core.content.FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", f);
+        android.content.Intent s = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        s.setType("image/jpeg"); s.putExtra(android.content.Intent.EXTRA_STREAM, u);
+        s.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        android.content.Intent ch = android.content.Intent.createChooser(s, title == null ? "Share" : title);
+        ch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        c.startActivity(ch);
+      } catch (Exception e) { }
+    }
     @JavascriptInterface public String takeOpen() {
       String v = TourSync.sp(c).getString("openEv", "");
       if (!v.isEmpty()) TourSync.sp(c).edit().remove("openEv").apply();

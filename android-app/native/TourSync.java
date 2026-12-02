@@ -215,6 +215,23 @@ public class TourSync {
     } catch (Exception ex) { }
   }
 
+  static void setAlarm(AlarmManager am, long at, PendingIntent pi) {
+    try {
+      if (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+      else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    } catch (Exception ex) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); }
+  }
+
+  public static void test(Context c) {
+    try {
+      AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+      Intent i = new Intent(c, NotifyReceiver.class);
+      i.putExtra("ty", "other"); i.putExtra("ti", "Test notification"); i.putExtra("bd", "If you can read and hear this, alerts work on this phone.");
+      i.putExtra("sp", "Test. Alerts are working on this phone."); i.putExtra("ev", ""); i.putExtra("c", 99991);
+      setAlarm(am, System.currentTimeMillis() + 10000L, PendingIntent.getBroadcast(c, 99991, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+    } catch (Exception ex) { }
+  }
+
   static String resolveText(String t, Ev e) {
     return t.replace("{title}", e.title.isEmpty() ? typeName(e.type) : e.title).replace("{place}", e.place)
       .replace("{time}", clock(e.start)).replace("{yajman}", e.yajman).replace("{type}", typeName(e.type));
@@ -261,7 +278,7 @@ public class TourSync {
           i.putExtra("sp", sound ? resolveText(a.optString("text", ""), e) : "");
           i.putExtra("ev", e.id); i.putExtra("c", code);
           PendingIntent pi = PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+          setAlarm(am, at, pi);
           codes.add(String.valueOf(code));
         }
       }

@@ -2,6 +2,7 @@ package com.saints.tour;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
@@ -50,8 +51,16 @@ public class TourListService extends RemoteViewsService {
         if (e.yajman.isEmpty()) rv.setViewVisibility(R.id.iy, View.GONE);
         else { rv.setViewVisibility(R.id.iy, View.VISIBLE); rv.setTextViewText(R.id.iy, "Yajman   " + e.yajman); }
         String place = e.place.isEmpty() ? "" : e.place + " · ";
-        rv.setTextViewText(R.id.isub, e.now ? place + "ends in " + TourSync.inWords(e.end - now)
-          : TourSync.dayWord(e.start) + (e.date.isEmpty() ? "" : "") + " · " + place + "in " + TourSync.inWords(e.start - now));
+        long target = e.now ? e.end : e.start, left = target - now;
+        if (left > 0 && left < 48L * 3600000L) {
+          rv.setTextViewText(R.id.isub, (e.now ? "" : TourSync.dayWord(e.start) + " · ") + place + (e.now ? "ends in" : "starts in"));
+          rv.setViewVisibility(R.id.ichrono, View.VISIBLE);
+          rv.setChronometerCountDown(R.id.ichrono, true);
+          rv.setChronometer(R.id.ichrono, SystemClock.elapsedRealtime() + left, null, true);
+        } else {
+          rv.setTextViewText(R.id.isub, TourSync.dayWord(e.start) + " · " + place + "in " + TourSync.inWords(left));
+          rv.setViewVisibility(R.id.ichrono, View.GONE);
+        }
         if (e.now && e.end > e.start) {
           rv.setViewVisibility(R.id.iprog, View.VISIBLE);
           rv.setProgressBar(R.id.iprog, 100, (int) Math.min(100, Math.max(0, (now - e.start) * 100 / (e.end - e.start))), false);

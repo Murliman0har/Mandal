@@ -2190,7 +2190,7 @@ function openNotif(){
     sw(p.n,false,function(){setPf(t,'n',!p.n)},x[1]+' notification'),sw(p.n&&p.s,!p.n,function(){setPf(t,'s',!p.s)},x[1]+' sound'));
    card.append(row);if(ui.admin&&open[t]){card.append(loaded?editor(t):h('p',{class:'note',style:'margin:0;padding:8px 12px',text:failed?'Could not load. Check your connection.':'Loading'}))}});
   body.append(card,h('div',{class:'row'},h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(true)}},'All on'),h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(false)}},'All off')),
-   h('p',{class:'note',style:'margin:0',text:'Sound plays the voice message for that alert. Your choices are saved on this phone.'}));
+   h('button',{class:'btn',type:'button',style:'width:100%',onclick:function(){try{TourBridge.test();alert('A test notification with voice will arrive in about 10 seconds.')}catch(x){alert('Update the app to use this.')}}},'🔔 Send a test notification'),h('p',{class:'note',style:'margin:0',text:'Sound plays the voice message for that alert. Your choices are saved on this phone.'}));
   if(ui.admin)body.append(h('button',{class:'btn pri',type:'button',style:'width:100%',onclick:save},dirty?'Save alerts':'Save'),msg?h('p',{class:'note',style:'margin:0',text:msg}):null)}
  function save(){if(!loaded){msg='Not loaded yet.';draw();return}msg='Saving';draw();rpc('admin_set_notif',{p_passcode:getPass(),p_cfg:cfg}).then(function(){dirty=false;msg='Saved. Phones pick it up the next time the app syncs.';nSavePrefs(prefs);draw()}).catch(function(e){msg=adminErr(e);draw()})}
  modal.append(h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-bottom:8px'},h('h2',{style:'margin:0',text:'🔔 Notifications'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){if(dirty&&!confirm('Close without saving your changes?'))return;modal.remove()}},'×')),body);
@@ -2415,7 +2415,8 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre){
    x.restore();x.textBaseline='top';x.fillStyle='#3b2a1a';x.font='500 21px '+F;x.fillText(r.s,P+58,y+14,W-P*2-58);y+=54;return}
   x.fillStyle='#a08560';x.font='500 19px '+F;x.fillText(r.k,P,y+8);x.fillStyle='#3b2a1a';x.font='600 22px '+F;x.fillText(r.v,P+120,y+6,W-P*2-120);y+=42});
  c.toBlob(function(b){if(!b)return;var name=(title||'event').replace(/[^\w઀-૿]+/g,'-')+'.jpg',f;try{f=new File([b],name,{type:'image/jpeg'})}catch(z){f=null}
-  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:title}).catch(function(){})}
+  if(window.TourBridge&&TourBridge.shareImage){var fr=new FileReader();fr.onload=function(){try{TourBridge.shareImage(String(fr.result).split(',')[1]||'',title||'event')}catch(z){alert('Update the app to share pictures.')}};fr.readAsDataURL(b)}
+  else if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:title}).catch(function(){})}
   else{var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}},'image/jpeg',.9)})}
 function showEventSaints(id){
  if(document.querySelector('.modal.who'))return;

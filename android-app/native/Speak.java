@@ -9,7 +9,7 @@ import android.speech.tts.UtteranceProgressListener;
 import java.util.Locale;
 
 public class Speak {
-  public static void say(final Context c, final String text, final Runnable done) {
+  public static void say(final Context c, final String text, final Runnable started, final Runnable done) {
     final Context app = c.getApplicationContext();
     final boolean[] fin = { false };
     final Handler hd = new Handler(Looper.getMainLooper());
@@ -17,6 +17,7 @@ public class Speak {
     final Runnable end = new Runnable() { public void run() {
       if (fin[0]) return; fin[0] = true;
       try { if (t[0] != null) t[0].shutdown(); } catch (Exception e) { }
+      if (started != null) started.run();
       if (done != null) done.run();
     }};
     hd.post(new Runnable() { public void run() {
@@ -30,7 +31,7 @@ public class Speak {
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t[0].setLanguage(Locale.ENGLISH);
             t[0].setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             t[0].setOnUtteranceProgressListener(new UtteranceProgressListener() {
-              public void onStart(String id) { }
+              public void onStart(String id) { if (started != null) hd.post(started); }
               public void onDone(String id) { hd.post(end); }
               public void onError(String id) { hd.post(end); }
             });
