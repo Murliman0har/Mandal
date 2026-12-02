@@ -88,6 +88,7 @@ public class TourSync {
           if (!fr.isEmpty() && !to.isEmpty()) title = fr + " → " + to;
           else if (!type.isEmpty()) title = Character.toUpperCase(type.charAt(0)) + type.substring(1);
         }
+        v.multi = !endDate.equals(date);
         v.label = title; v.title = title; v.type = type; v.st = st; v.en = en; v.place = e.optString("place", "");
         if (st.isEmpty()) v.start = Math.max(v.start, 0);
         v.label = (st.isEmpty() ? "" : st + "  ") + v.label;
@@ -132,7 +133,7 @@ public class TourSync {
       long now = System.currentTimeMillis();
       Ev run = null, next = null;
       for (Ev e : upcoming(c)) {
-        if (!e.st.isEmpty() && e.start <= now && e.end >= now) { if (run == null) run = e; }
+        if (!e.multi && !e.st.isEmpty() && e.start <= now && e.end >= now) { if (run == null) run = e; }
         else if (e.start > now) { if (next == null) next = e; }
         if (run != null && next != null) break;
       }
