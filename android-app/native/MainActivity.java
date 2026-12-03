@@ -14,6 +14,9 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface public void setPrefs(String j) { TourSync.sp(c).edit().putString("prefs", j == null ? "{}" : j).apply(); TourSync.syncAsync(c); }
     @JavascriptInterface public void speak(String s) { if (s != null && !s.isEmpty()) Speak.say(c, s, null, null); }
     @JavascriptInterface public void test() { TourSync.test(c); }
+    @JavascriptInterface public void resync() { TourSync.syncAsync(c); }
+    @JavascriptInterface public String diag() { return TourSync.diag(c); }
+    @JavascriptInterface public void openSettings() { try { android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName()).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); } catch (Exception e) { } }
     @JavascriptInterface public String version() {
       try { return String.valueOf(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode); } catch (Exception e) { return "0"; }
     }
@@ -43,6 +46,20 @@ public class MainActivity extends BridgeActivity {
   @Override public void onCreate(Bundle s) {
     super.onCreate(s);
     getBridge().getWebView().addJavascriptInterface(new Hook(this), "TourBridge");
+    final androidx.activity.OnBackPressedCallback cb = new androidx.activity.OnBackPressedCallback(true) {
+      @Override public void handleOnBackPressed() {
+        final androidx.activity.OnBackPressedCallback self = this;
+        getBridge().getWebView().evaluateJavascript("(function(){try{return window.appBack?window.appBack():false}catch(e){return false}})()", new android.webkit.ValueCallback<String>() {
+          public void onReceiveValue(String v) {
+            if ("true".equals(v)) return;
+            self.setEnabled(false);
+            getOnBackPressedDispatcher().onBackPressed();
+            self.setEnabled(true);
+          }
+        });
+      }
+    };
+    getOnBackPressedDispatcher().addCallback(this, cb);
     if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
   }
   @Override public void onResume() { super.onResume(); TourSync.syncAsync(this); }

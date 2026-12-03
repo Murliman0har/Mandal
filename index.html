@@ -2192,7 +2192,7 @@ function openNotif(){
     sw(p.n,false,function(){setPf(t,'n',!p.n)},x[1]+' notification'),sw(p.n&&p.s,!p.n,function(){setPf(t,'s',!p.s)},x[1]+' sound'));
    card.append(row);if(ui.admin&&open[t]){card.append(loaded?editor(t):h('p',{class:'note',style:'margin:0;padding:8px 12px',text:failed?'Could not load. Check your connection.':'Loading'}))}});
   body.append(card,h('div',{class:'row'},h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(true)}},'All on'),h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(false)}},'All off')),
-   h('button',{class:'btn',type:'button',style:'width:100%',onclick:function(){try{TourBridge.test();alert('A test notification with voice will arrive in about 10 seconds.')}catch(x){alert('Update the app to use this.')}}},'🔔 Send a test notification'),h('p',{class:'note',style:'margin:0',text:'Sound plays the voice message for that alert. Your choices are saved on this phone.'}));
+   h('button',{class:'btn',type:'button',style:'width:100%',onclick:function(){try{var d=JSON.parse(TourBridge.diag()),ago=function(t){return t?Math.round((d.now-t)/60000)+' min ago':'never'};alert('Notifications: '+(d.notif?'ON':'OFF - tap OK then allow them in settings')+'\nExact timing: '+(d.exact?'ON':'OFF')+'\nBattery unrestricted: '+(d.battery?'yes':'NO')+'\nAlerts set: '+d.alerts+'\nVoices ready: '+d.voices+'\nLast sync: '+ago(d.synced)+'\nLast alert: '+ago(d.fired));if(!d.notif)TourBridge.openSettings()}catch(x){alert('Update the app to use this.')}}},'🩺 Check this phone'),h('button',{class:'btn',type:'button',style:'width:100%',onclick:function(){try{TourBridge.test();alert('A test notification with voice will arrive in about 10 seconds.')}catch(x){alert('Update the app to use this.')}}},'🔔 Send a test notification'),h('p',{class:'note',style:'margin:0',text:'Sound plays the voice message for that alert. Your choices are saved on this phone.'}));
   if(ui.admin)body.append(h('button',{class:'btn pri',type:'button',style:'width:100%',onclick:save},dirty?'Save alerts':'Save'),msg?h('p',{class:'note',style:'margin:0',text:msg}):null)}
  function save(){if(!loaded){msg='Not loaded yet.';draw();return}msg='Saving';draw();rpc('admin_set_notif',{p_passcode:getPass(),p_cfg:cfg}).then(function(){dirty=false;msg='Saved. Phones pick it up the next time the app syncs.';nSavePrefs(prefs);draw()}).catch(function(e){msg=adminErr(e);draw()})}
  modal.append(h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-bottom:8px'},h('h2',{style:'margin:0',text:'🔔 Notifications'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){if(dirty&&!confirm('Close without saving your changes?'))return;modal.remove()}},'×')),body);
@@ -2266,6 +2266,24 @@ function syncNow(){
   if(!res||!res.data||!res.data.events)throw {message:'empty'};
   try{state=mergeState(JSON.parse(ui.base||'{}'),state,res.data)}catch(x){}
   normState();ui.base=JSON.stringify(res.data);ui.fromDraft=true;save()}).catch(function(){})}
+window.appBack=function(){if(mstack.length){history.back();return true}return false};
+var liveVer=null,liveBusy=false;
+function liveTick(){
+ if(!ui.authed||ui.offline||document.visibilityState!=='visible'||liveBusy||ui.saving)return;
+ var pass=getPass();if(!pass)return;liveBusy=true;
+ rpc('get_tour_version',{p_passcode:pass}).then(function(v){
+  if(liveVer===null){liveVer=v;return}
+  if(v===liveVer)return;
+  if(document.querySelector('.modal')||ui.dirty>0)return;
+  return rpc('get_tour_state',{p_passcode:pass}).then(function(res){
+   if(!res||!res.data||!res.data.events)return;
+   if(document.querySelector('.modal')||ui.dirty>0)return;
+   liveVer=v;state=res.data;normState();autoTour();ui.base=JSON.stringify(state);
+   try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}
+   render();try{window.TourBridge&&TourBridge.resync&&TourBridge.resync()}catch(x){}})
+ }).catch(function(){}).then(function(){liveBusy=false})}
+setInterval(liveTick,8000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(liveTick,300)});
 window.addEventListener('online',function(){
  if(!ui.authed)return;
  if(ui.offline)enter(getPass());else if(ui.canEdit&&ui.dirty>0)syncNow()});
@@ -2274,12 +2292,16 @@ document.addEventListener('visibilitychange',function(){
  if(ui.canEdit&&ui.dirty>0&&ui.waiting)syncNow();
  if(ui.rem==='on'&&devTz()!==ui.sentTz)remRefresh()});
 function enter(pass){
- ui.gateMsg='';ui.busy=true;render();
+ ui.gateMsg='';var fast=false;
+ if(!ui.authed){try{var c0=JSON.parse(localStorage.getItem('tourCache')||'null');if(c0&&c0.pass===pass&&c0.res&&c0.res.data&&c0.res.data.events){ME=c0.res.saint_id||'mm';state=c0.res.data;normState();autoTour();ui.base=JSON.stringify(state);var cr0=c0.res.role==='editor';ui.role=cr0?'editor':'reader';ui.admin=!!c0.res.admin;ui.gname=c0.res.name||'';ui.gsaint=c0.res.saint_id||'';ui.editTours=(cr0&&Array.isArray(c0.res.edit_tours))?c0.res.edit_tours:null;ui.canEdit=cr0&&(!scoped()||ui.editTours.length>0);ui.canAddTours=!!c0.res.admin||(cr0&&c0.res.can_add_tours!==false);var dr0=ui.canEdit?readDraft(pass):null;if(dr0){state=dr0.state;normState();ui.dirty=1;ui.base=dr0.base}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());fast=true;render()}}catch(x){fast=false}}
+ if(!fast){ui.busy=true;render()}
  return Promise.race([rpc('get_tour_state',{p_passcode:pass}),new Promise(function(_,rj){setTimeout(function(){rj({message:'timeout'})},10000)})]).then(function(res){
   if(!res||!res.data||!res.data.events)throw {message:'empty'};
   setPass(pass);try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}ME=res.saint_id||'mm';state=res.data;normState();autoTour();ui.role=res.role;ui.admin=!!res.admin;ui.canAddTours=!!res.admin||(res.role==='editor'&&res.can_add_tours!==false);ui.gname=res.name||'';ui.gsaint=res.saint_id||'';ME=ui.gsaint||'mm';if(ui.gsaint&&ui.viaLink){ui.sel=[ui.gsaint];saveSel()}ui.viaLink=false;ui.editTours=(res.role==='editor'&&Array.isArray(res.edit_tours))?res.edit_tours:null;ui.canEdit=res.role==='editor'&&(!scoped()||ui.editTours.length>0);if(scoped()&&ui.editTours.length===1&&!ui.tourSel){ui.tourSel=ui.editTours[0];try{localStorage.setItem('tourSel',ui.tourSel)}catch(x){}}ui.base=JSON.stringify(state);ui.offline=false;var dr=ui.canEdit?readDraft(pass):null;if(dr){try{state=mergeState(JSON.parse(dr.base),dr.state,state);normState();ui.dirty=1;ui.pendingSync=true}catch(x){}}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());render();loadTithi();remRefresh().then(render);prefetchPics();if(ui.pendingSync){ui.pendingSync=false;ui.fromDraft=true;save()}
  }).catch(function(err){
-  ui.busy=false;ui.authed=false;
+  ui.busy=false;
+  if(fast&&!/bad_passcode/.test(JSON.stringify(err||{}))){ui.offline=true;render();return}
+  ui.authed=false;
   if(/bad_passcode/.test(JSON.stringify(err||{}))){setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}ui.gateMsg=ui.viaLink?'This link is not active. Please ask for a new link.':'Wrong password.'}
   else{var c=null;try{c=JSON.parse(localStorage.getItem('tourCache')||'null')}catch(x){}
    if(c&&c.pass===pass&&c.res&&c.res.data){ME=c.res.saint_id||'mm';state=c.res.data;normState();autoTour();ui.base=JSON.stringify(state);var cr=c.res.role==='editor';ui.role=cr?'editor':'reader';ui.editTours=(cr&&Array.isArray(c.res.edit_tours))?c.res.edit_tours:null;ui.canEdit=cr&&(!scoped()||ui.editTours.length>0);ui.admin=!!c.res.admin;var dr2=ui.canEdit?readDraft(pass):null;if(dr2){state=dr2.state;normState();ui.dirty=1;ui.base=dr2.base;ui.waiting=true}ui.authed=true;ui.autoNow=true;ui.offline=true;ui.date=calClamp(today());render();return}
@@ -2369,7 +2391,7 @@ function picData(id){if(!id)return Promise.resolve(null);if(picCache[id])return 
 var imgCache={};function loadImg(src){if(!src)return Promise.resolve(null);if(imgCache[src])return imgCache[src];var p=new Promise(function(r){var im=new Image();im.onload=function(){r(im)};im.onerror=function(){delete imgCache[src];r(null)};im.src=src});if(String(src).length<300)imgCache[src]=p;return p}
 function preloadShare(e,ids){var sa={};ids.forEach(function(i){var s0=state.saints.find(function(x){return x.id===i});if(s0&&s0.photo)sa[i]=s0.photo});
  var ph=(e.photos||[])[0];return Promise.all([picData(ph&&ph.id).then(loadImg),loadImg(SHK[e.type]||STK[e.type]||null)].concat(Object.keys(sa).map(function(i){return picData(sa[i]).then(loadImg).then(function(im){return [i,im]})}))).then(function(r){var m={};r.slice(2).forEach(function(q){if(q[1])m[q[0]]=q[1]});return Promise.all([loadImg(THM[e.type]||'theme-marigold.webp'),loadImg('car-icon.png'),loadImg('share-mandir.webp')]).then(function(x3){return {photo:r[0],stk:r[1],av:m,thm:x3[0],car:x3[1],mnd:x3[2]}})})}
-function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre,done){
+function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre,done,out){
  var gu=lang==='gu',title=evTitle(e)||evTypeLabel(e),L=[];
  function kv(k,v){if(v)L.push({k:k,v:v})}
  kv(gu?'તારીખ':'Date',dStr);kv(gu?'સમય':'Time',tStr);kv(gu?'યજમાન':'Yajman',e.yajman);kv(gu?'સ્થળ':'Place',e.place?trPlace(e.place):'');
@@ -2429,10 +2451,11 @@ function shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre,done){
    if(a){x.clip();cover(a,cx-22,cy-22,44,44)}else{x.fillStyle='#8a7560';x.fill();x.fillStyle='#fff';x.font='700 15px '+F;x.textAlign='center';x.textBaseline='middle';var s0=state.saints.find(function(q){return q.id===r.id});x.fillText(s0&&s0.short?s0.short:String(sName(r.id)||'?').charAt(0),cx,cy+1)}
    x.restore();x.textBaseline='top';x.fillStyle='#3b2a1a';x.font='500 21px '+F;x.fillText(r.s,P+58,y+14,W-P*2-58);y+=54;return}
   x.fillStyle='#a08560';x.font='500 19px '+F;x.fillText(r.k,P,y+8);x.fillStyle='#3b2a1a';x.font='600 22px '+F;x.fillText(r.v,P+120,y+6,W-P*2-120);y+=42});
- c.toBlob(function(b){if(!b){done&&done();return}var name=(title||'event').replace(/[^\w઀-૿]+/g,'-')+'.jpg',f;try{f=new File([b],name,{type:'image/jpeg'})}catch(z){f=null}
+ c.toBlob(function(b){if(!b){done&&done();return}if(out){out(b);return}shareBlob(b,title,done)},'image/jpeg',.88)})}
+function shareBlob(b,title,done){var name=(title||'event').replace(/[^\w઀-૿]+/g,'-')+'.jpg',f;try{f=new File([b],name,{type:'image/jpeg'})}catch(z){f=null}
   if(window.TourBridge&&TourBridge.shareImage){var fr=new FileReader();fr.onload=function(){try{TourBridge.shareImage(String(fr.result).split(',')[1]||'',title||'event')}catch(z){alert('Update the app to share pictures.')}done&&done()};fr.readAsDataURL(b)}
   else if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:title}).catch(function(){}).then(function(){done&&done()})}
-  else{var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);done&&done()}},'image/jpeg',.88)})}
+  else{var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);done&&done()}}
 function showEventSaints(id){
  if(document.querySelector('.modal.who'))return;
  var e=state.events.find(function(x){return x.id===id});if(!e)return;
@@ -2452,11 +2475,12 @@ function showEventSaints(id){
  var tl0=timeLabel(e),tStr=[tl0[0],tl0[1]].filter(Boolean).join(' ');
  function irow(k,v){return h('div',{class:'srow'},h('span',{class:'faint',style:'min-width:56px',text:k}),h('span',{style:'font-weight:600',text:v}))}
  var top=[];if(dStr)top.push(irow(gu?'તારીખ':'Date',dStr));if(tStr)top.push(irow(gu?'સમય':'Time',tStr));if(e.yajman)top.push(irow(gu?'યજમાન':'Yajman',e.yajman));
- var pre=preloadShare(e,ids);
+ var pre=preloadShare(e,ids),shReady=null,shWait=null,shTitle=evTitle(e)||evTypeLabel(e);
+ setTimeout(function(){try{shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre,null,function(b){shReady=b;if(shWait){var w=shWait;shWait=null;w()}})}catch(z){}},350);
  var info=[];if(e.driver&&!hasCars)info.push(h('div',{class:'srow','aria-label':(gu?'ડ્રાઇવર: ':'Driver: ')+e.driver},h('span',{class:'av',style:'background:#fff url(car-icon.png) center/cover;outline:none','aria-hidden':'true'}),h('span',{style:'flex:1;font-weight:600',text:e.driver})));if(e.car)info.push(h('div',{class:'srow'},h('span',{class:'faint',style:'min-width:56px',text:gu?'ગાડી':'Car'}),h('span',{style:'font-weight:600',text:e.car})));
  var bg=null;
  var form=h('div',{class:'form evpop t-'+e.type,style:'position:relative;overflow:hidden'+((e.type==='other'&&/^#[0-9a-fA-F]{6}$/.test(e.color||''))?';--c:'+e.color:'')},bg,
-  h('div',{class:'row',style:'justify-content:space-between;align-items:center;flex-wrap:nowrap;position:relative;z-index:1'},h('h2',{style:'margin:0',text:evTitle(e)||evTypeLabel(e)}),h('div',{style:'display:flex;gap:6px;flex-shrink:0'},h('button',{class:'btn sm',type:'button','aria-label':gu?'શેર કરો':'Share',title:gu?'શેર કરો':'Share',onclick:function(ev){var b=ev.currentTarget;if(b.dataset.busy)return;b.dataset.busy='1';var old=b.innerHTML;b.textContent='…';b.style.opacity='.6';var fin=function(){if(!b.dataset.busy)return;b.dataset.busy='';b.innerHTML=old;b.style.opacity=''};setTimeout(fin,25000);try{shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre,fin)}catch(z){fin()}}},shareIco()),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×'))),
+  h('div',{class:'row',style:'justify-content:space-between;align-items:center;flex-wrap:nowrap;position:relative;z-index:1'},h('h2',{style:'margin:0',text:evTitle(e)||evTypeLabel(e)}),h('div',{style:'display:flex;gap:6px;flex-shrink:0'},h('button',{class:'btn sm',type:'button','aria-label':gu?'શેર કરો':'Share',title:gu?'શેર કરો':'Share',onclick:function(ev){var b=ev.currentTarget;if(b.dataset.busy)return;b.dataset.busy='1';var old=b.innerHTML;b.textContent='…';b.style.opacity='.6';var fin=function(){if(!b.dataset.busy)return;b.dataset.busy='';b.innerHTML=old;b.style.opacity=''};setTimeout(fin,25000);try{if(shReady)shareBlob(shReady,shTitle,fin);else{shWait=function(){shareBlob(shReady,shTitle,fin)};setTimeout(function(){if(shWait&&!shReady){shWait=null;try{shareEventImg(e,dStr,tStr,ids,hasCars,xc,used,pre,fin)}catch(z){fin()}}},12000)}}catch(z){fin()}}},shareIco()),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×'))),
   h('p',{class:'note',style:'margin:0;position:relative;z-index:1',text:(gu?'આ કાર્યક્રમમાં સંતો':'Saints in this event')+' ('+dg(ids.length)+')'}),
     h('div',{style:'display:flex;flex-direction:column;gap:12px;position:relative;z-index:1'},rows,info));
  ['selectstart','contextmenu','dragstart'].forEach(function(t){modal.addEventListener(t,function(ev){ev.preventDefault()})});

@@ -1,6 +1,7 @@
 package com.saints.tour;
 
 import android.app.AlarmManager;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -33,7 +34,7 @@ public class TourSync {
   public static void syncAsync(final Context c) {
     final Context app = c.getApplicationContext();
     new Thread(new Runnable() { public void run() {
-      try { sync(app); } catch (Exception ex) { }
+      try { sync(app); } catch (Exception ex) { try { scheduleAlarms(app); } catch (Exception e2) { } }
       refreshWidgets(app);
     }}).start();
   }
@@ -222,6 +223,33 @@ public class TourSync {
     } catch (Exception ex) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); }
   }
 
+  static void armRecheck(Context c) {
+    try {
+      if (sp(c).getString("pass", "").isEmpty()) return;
+      AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+      PendingIntent pi = PendingIntent.getBroadcast(c, 99990, new Intent(c, RecheckReceiver.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 20L * 60000L, pi);
+    } catch (Exception ex) { }
+  }
+
+  public static String diag(Context c) {
+    try {
+      JSONObject o = new JSONObject();
+      NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+      o.put("notif", android.os.Build.VERSION.SDK_INT < 24 || nm.areNotificationsEnabled());
+      AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+      o.put("exact", android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms());
+      android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+      o.put("battery", pm.isIgnoringBatteryOptimizations(c.getPackageName()));
+      o.put("alerts", sp(c).getStringSet("codes", new HashSet<String>()).size());
+      o.put("voices", Speak.ready(c));
+      o.put("synced", sp(c).getLong("synced", 0));
+      o.put("fired", sp(c).getLong("fired", 0));
+      o.put("now", System.currentTimeMillis());
+      return o.toString();
+    } catch (Exception ex) { return "{}"; }
+  }
+
   public static void test(Context c) {
     try {
       AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
@@ -247,6 +275,7 @@ public class TourSync {
       JSONObject prefs = new JSONObject();
       try { prefs = new JSONObject(sp(c).getString("prefs", "{}")); } catch (Exception x) { }
       Set<String> codes = new HashSet<String>();
+      List<String> voices = new ArrayList<String>();
       int n = 0;
       for (Ev e : upcoming(c)) {
         if (e.start > now + 48L * 3600000L) break;
@@ -275,7 +304,9 @@ public class TourSync {
           i.putExtra("ty", e.type);
           i.putExtra("ti", e.title.isEmpty() ? typeName(e.type) : e.title);
           i.putExtra("bd", typeName(e.type) + " · " + phrase + (e.place.isEmpty() ? "" : " · " + e.place));
-          i.putExtra("sp", sound ? resolveText(a.optString("text", ""), e) : "");
+          String spk = sound ? resolveText(a.optString("text", ""), e) : "";
+          if (!spk.isEmpty()) voices.add(spk);
+          i.putExtra("sp", spk);
           i.putExtra("ev", e.id); i.putExtra("c", code);
           PendingIntent pi = PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
           setAlarm(am, at, pi);
@@ -283,6 +314,8 @@ public class TourSync {
         }
       }
       sp(c).edit().putStringSet("codes", codes).apply();
+      armRecheck(c);
+      if (!voices.isEmpty()) Speak.prepare(c, voices); else Speak.prepare(c, new ArrayList<String>());
     } catch (Exception ex) { }
   }
 }

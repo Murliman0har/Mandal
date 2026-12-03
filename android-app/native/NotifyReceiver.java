@@ -31,11 +31,13 @@ public class NotifyReceiver extends BroadcastReceiver {
       if (Build.VERSION.SDK_INT < 26) b.setSound(null);
       nm.notify(code, b.build());
     }};
+    TourSync.sp(c).edit().putLong("fired", System.currentTimeMillis()).apply();
+    show.run();
     if (sp != null && !sp.isEmpty()) {
       final PendingResult pr = goAsync();
-      new Handler(Looper.getMainLooper()).postDelayed(show, 4000);
-      Speak.say(c, sp, show, new Runnable() { public void run() { show.run(); try { pr.finish(); } catch (Exception e) { } } });
-    } else show.run();
+      new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { public void run() { try { pr.finish(); } catch (Exception e) { } } }, 25000);
+      Speak.play(c, sp, new Runnable() { public void run() { try { pr.finish(); } catch (Exception e) { } } });
+    }
     TourSync.syncAsync(c);
   }
 }
