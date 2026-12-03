@@ -41,7 +41,9 @@ jobs:
           s=s.replace('</activity>',i+'</activity>',1)
           open(f,'w').write(s)
           PY
-          sed -i 's/versionName ".*"/versionName "1.0"/' android/app/build.gradle
+          sed -i 's/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName ".*"/versionName "1.${{ github.run_number }}"/' android/app/build.gradle
+          grep -n 'versionCode\|versionName' android/app/build.gradle
+          mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - name: Add widget and notifications
         working-directory: android-app
         shell: bash
@@ -79,4 +81,4 @@ jobs:
         run: |
           cp android-app/android/app/build/outputs/apk/debug/app-debug.apk tour-app.apk
           gh release delete apk-latest -y --cleanup-tag || true
-          gh release create apk-latest tour-app.apk --title "Tour app (Android)" --notes "Download tour-app.apk on your phone and install it."
+          gh release create apk-latest tour-app.apk --title "Tour app (Android)" --notes "build ${{ github.run_number }}. Download tour-app.apk on your phone and install it."

@@ -14,6 +14,12 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface public void setPrefs(String j) { TourSync.sp(c).edit().putString("prefs", j == null ? "{}" : j).apply(); TourSync.syncAsync(c); }
     @JavascriptInterface public void speak(String s) { if (s != null && !s.isEmpty()) Speak.say(c, s, null, null); }
     @JavascriptInterface public void test() { TourSync.test(c); }
+    @JavascriptInterface public String version() {
+      try { return String.valueOf(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode); } catch (Exception e) { return "0"; }
+    }
+    @JavascriptInterface public void openUrl(String u) {
+      try { android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)); i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); } catch (Exception e) { }
+    }
     @JavascriptInterface public void shareImage(String b64, String title) {
       try {
         byte[] d = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);

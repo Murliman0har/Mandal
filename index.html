@@ -1557,6 +1557,7 @@ function sideTab(){
  var b=h('button',{class:'stab'+(on?' on':''),type:'button','aria-label':lbl,title:lbl,'aria-expanded':ui.sideOpen?'true':'false',onclick:function(){ui.sideOpen=true;ui.sideFresh=true;render()}});
  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.8"/><path d="M18 14.8c2 .7 3.2 2.4 3.2 5.2"/></svg>';
  if(on)b.append(h('span',{class:'cnt',text:dg(n)}));
+ if(appVer.state==='old'){b.style.position='relative';b.append(h('span',{'aria-hidden':'true',style:'position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:#D93025;border:2px solid #fff'}))}
  return b}
 function sideDrawer(){
  var fresh=ui.sideFresh;ui.sideFresh=false;
@@ -1578,6 +1579,7 @@ function sideDrawer(){
   h('p',{class:'note',style:'margin:6px 0 0',text:ui.sel.length?(lang==='gu'?'આ દિવસે '+dg(shown)+' કાર્યક્રમ બતાવ્યા ('+dg(day.length)+' માંથી)':'Showing '+shown+' of '+day.length+' events on this day'):(lang==='gu'?'આ દિવસે '+dg(day.length)+' કાર્યક્રમ':day.length+' events on this day')}),
   ui.admin?h('button',{class:'btn',type:'button',style:'margin-top:10px;width:100%',onclick:function(){closeSide();openAdmin()}},(lang==='gu'?'એડમિન: લોકો અને લિંક':'Admin: people & links')):null,
   ui.admin?h('button',{class:'btn',type:'button',style:'margin-top:8px;width:100%',onclick:function(){closeSide();openDevices()}},(lang==='gu'?'એડમિન: ઉપકરણો':'Admin: devices')):null,
+  appVerEl(),
   h('div',{class:'dfoot'},
    h('span',{class:'faint',text:(lang==='gu'?(ui.role==='editor'?'સંપાદક તરીકે સાઇન ઇન':'વાચક તરીકે સાઇન ઇન'):('Signed in as '+(ui.gname?ui.gname+' (':'')+(ui.admin?'admin':ui.role==='editor'?'editor':'reader')+(ui.gname?')':'')))+(ui.offline?(lang==='gu'?' · ઑફલાઇન':' · offline'):'')}),
    h('button',{class:'btn sm signout',type:'button',onclick:signOut},lang==='gu'?'સાઇન આઉટ':'Sign out')));
@@ -2198,6 +2200,19 @@ function openNotif(){
  if(ui.admin)rpc('get_notif',{p_passcode:getPass()}).then(function(c){cfg=c&&typeof c==='object'?c:{};if(!cfg.types)cfg.types={};loaded=true;draw()}).catch(function(){failed=true;draw()})}
 function appOpenEv(){var id='';try{id=window.TourBridge&&TourBridge.takeOpen?TourBridge.takeOpen():''}catch(x){}if(!id)return;var e=((state&&state.events)||[]).filter(function(x){return x.id===id})[0];if(!e)return;goDay(e.date);setTimeout(function(){var el=document.querySelector('[data-eid="'+id+'"]');if(el)el.scrollIntoView({block:'center',behavior:'smooth'})},400)}
 setTimeout(appOpenEv,2500);setTimeout(appOpenEv,6000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(appOpenEv,300)});
+
+// App version check: green when up to date, red (with a download link) when a newer APK is released.
+var appVer={cur:0,latest:0,url:'',state:'unknown'};
+function appVerCheck(){if(!isApp()||!window.TourBridge||!TourBridge.version)return;var prev=appVer.state;try{appVer.cur=parseInt(TourBridge.version(),10)||0}catch(x){}
+ var own=location.hostname.split('.')[0],repo=location.pathname.split('/')[1]||'';if(!own||!repo)return;
+ fetch('https://api.github.com/repos/'+own+'/'+repo+'/releases/tags/apk-latest',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+  var m=/build\s+(\d+)/i.exec(j.body||'');appVer.latest=m?+m[1]:0;var a=(j.assets||[])[0];appVer.url=a?a.browser_download_url:(j.html_url||'');
+  appVer.state=!appVer.latest||!appVer.cur?'unknown':appVer.latest>appVer.cur?'old':'ok'}).catch(function(){appVer.state='unknown'}).then(function(){if(appVer.state!==prev&&ui.authed&&!document.querySelector('.modal'))render()})}
+function appVerEl(){if(!isApp())return null;var s=appVer.state,vtxt=appVer.cur?' (v'+appVer.cur+')':'';
+ if(s==='old')return h('button',{class:'btn',type:'button',style:'margin-top:10px;width:100%;background:#FDECEA;border-color:#D93025;color:#B3261E;font-weight:700',onclick:function(){try{TourBridge.openUrl(appVer.url)}catch(x){alert('Please open the Releases page on GitHub to download the update.')}}},'⬇ Update available · v'+appVer.latest+' (you have v'+appVer.cur+'). Tap to update');
+ if(s==='ok')return h('div',{style:'margin-top:10px;padding:8px 10px;border-radius:10px;background:#E3F4EA;color:#0B7A43;font-weight:700;font-size:13px;text-align:center',text:'✓ You are on the latest version'+vtxt});
+ return h('div',{class:'faint',style:'margin-top:10px;font-size:12px;text-align:center',text:isApp()&&appVer.cur?'App v'+appVer.cur+' · could not check for updates':''})}
+setTimeout(appVerCheck,3000);setInterval(appVerCheck,30*60000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(appVerCheck,500)});
 
 function buildDoc(){
  var css=document.getElementById('css').textContent,code=document.getElementById('app').textContent;
