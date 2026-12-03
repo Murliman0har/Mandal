@@ -64,7 +64,7 @@ public class TourSync {
     scheduleAlarms(c);
   }
 
-  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date, id; boolean multi, now; }
+  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date, id, vakta; boolean multi, now; }
 
   static List<Ev> upcoming(Context c) {
     List<Ev> out = new ArrayList<Ev>();
@@ -98,7 +98,7 @@ public class TourSync {
           else if (!type.isEmpty()) title = Character.toUpperCase(type.charAt(0)) + type.substring(1);
         }
         v.multi = !endDate.equals(date);
-        v.id = e.optString("id", "");
+        v.id = e.optString("id", ""); v.vakta = e.optString("vakta", "");
         v.phone = e.optString("phone", "").replaceAll("[^+\\d]", ""); v.yajman = e.optString("yajman", ""); v.date = date;
         v.label = title; v.title = title; v.type = type; v.st = st; v.en = en; v.place = e.optString("place", "");
         if (st.isEmpty()) v.start = Math.max(v.start, 0);
@@ -144,7 +144,14 @@ public class TourSync {
   // Cards for the swipe widget: the running programme first (if any), then the next ones.
   static List<Ev> cards(Context c) {
     long now = System.currentTimeMillis();
-    List<Ev> all = upcoming(c), out = new ArrayList<Ev>();
+    List<Ev> all = new ArrayList<Ev>(), out = new ArrayList<Ev>();
+    String me = "";
+    try { JSONObject r = new JSONObject(sp(c).getString("data", "{}")); me = r.isNull("saint_id") ? "" : r.optString("saint_id", ""); } catch (Exception ex) { }
+    // Parayan and Pravachan show on the widget only for the saint who is the Vakta / Pravakta of that programme.
+    for (Ev e : upcoming(c)) {
+      if (!me.isEmpty() && ("parayan".equals(e.type) || "pravachan".equals(e.type)) && !me.equals(e.vakta)) continue;
+      all.add(e);
+    }
     Ev run = null;
     for (Ev e : all) {
       if (!e.multi && !e.st.isEmpty() && e.start <= now && e.end >= now) { run = e; e.now = true; break; }
