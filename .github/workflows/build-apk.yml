@@ -44,6 +44,18 @@ jobs:
           sed -i 's/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName ".*"/versionName "1.${{ github.run_number }}"/' android/app/build.gradle
           grep -n 'versionCode\|versionName' android/app/build.gradle
           mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+          mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+          python3 - "${{ github.workspace }}/android-app/debug.keystore" <<'PY'
+          import sys,re
+          k=sys.argv[1]
+          f='android/app/build.gradle'
+          s=open(f).read()
+          blk='android {\n    signingConfigs {\n        debug {\n            storeFile file("'+k+'")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\n'
+          assert 'android {\n' in s
+          s=s.replace('android {\n',blk,1)
+          open(f,'w').write(s)
+          PY
+          grep -n -A8 'signingConfigs' android/app/build.gradle
       - name: Add widget and notifications
         working-directory: android-app
         shell: bash
