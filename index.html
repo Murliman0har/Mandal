@@ -1399,7 +1399,7 @@ if(theme!=='dark')theme='light';
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme);var cs=document.querySelector('meta[name=color-scheme]');if(!cs){cs=document.createElement('meta');cs.name='color-scheme';document.head.appendChild(cs)}cs.content=theme==='dark'?'dark':'only light';var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',theme==='dark'?'#16100b':'#a94712')}
 applyTheme();
 function themeBtn(){return h('button',{class:'thm',type:'button','aria-label':theme==='dark'?'Switch to light mode':'Switch to dark mode',title:theme==='dark'?'Light mode':'Dark mode',onclick:function(){theme=theme==='dark'?'light':'dark';try{localStorage.setItem('theme',theme)}catch(x){}applyTheme();render()}},theme==='dark'?'☀️':'🌙')}
-function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(x){}render()}
+function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(x){}render();pushLang()}
 var wxCache={};
 var wxPos=null,wxBusy=false,wxTried=false,wxErr='',wxNames={};
 try{wxPos=JSON.parse(localStorage.getItem('wxPos')||'null')}catch(x){}
@@ -2110,7 +2110,7 @@ function touchDevice(){var pw=getPass();if(!pw||!ui.authed||_devBusy||!navigator
   if(r==='removed'&&getPass()===pw){setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}
    alert(lang==='gu'?'આ ફોનને એડમિને દૂર કર્યો છે. વધુ માહિતી માટે એડમિનનો સંપર્ક કરો.':'The admin has removed this phone from the app. Please contact the admin.');location.replace(location.pathname)}
  }).catch(function(){}).then(function(){_devBusy=false})}
-setTimeout(function(){try{window.TourBridge&&TourBridge.setPass(getPass());window.TourBridge&&TourBridge.setPrefs&&TourBridge.setPrefs(JSON.stringify(nPrefs()))}catch(x){}},800);setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
+setTimeout(function(){try{window.TourBridge&&TourBridge.setPass(getPass());pushLang();window.TourBridge&&TourBridge.setPrefs&&TourBridge.setPrefs(JSON.stringify(nPrefs()))}catch(x){}},800);setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')touchDevice()});
 function devAgo(t){var s=(Date.now()-new Date(t).getTime())/1000;if(s<600)return 'Online now';if(s<3600)return 'Last seen '+Math.round(s/60)+' min ago';if(s<86400)return 'Last seen '+Math.round(s/3600)+(Math.round(s/3600)===1?' hour ago':' hours ago');
  var d=new Date(t),y=new Date();y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return 'Last seen yesterday, '+d.toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit',hour12:true});
@@ -2272,7 +2272,10 @@ function syncNow(){
   if(!res||!res.data||!res.data.events)throw {message:'empty'};
   try{state=mergeState(JSON.parse(ui.base||'{}'),state,res.data)}catch(x){}
   normState();ui.base=JSON.stringify(res.data);ui.fromDraft=true;save()}).catch(function(){})}
-window.appDl=function(p){var b=document.getElementById('appupd');if(b)b.textContent=p<0?'Could not download. Tap to try again.':p>=100?'Opening installer…':'Downloading… '+p+'%'};
+window.appDl=function(p,mb,perm){var b=document.getElementById('appupd');if(!b)return;var hint=perm?' · allow installs, then come back':'';
+ b.textContent=p<0?'Could not download. Tap to try again.':p>=100?(perm?'Downloaded · allow installs, then come back':'Opening installer…'):'Downloading… '+(mb?mb:p+'%')+hint};
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;setTimeout(function(){var b=document.getElementById('appupd');if(b&&/^Opening/.test(b.textContent)&&!document.querySelector('.modal'))render()},1500)});
+function pushLang(){try{if(!window.TourBridge||!TourBridge.setLang)return;var ty={},sa={};['parayan','katha','pothiyatra','padramani','vastu','sabha','rasotsav','pravachan','lunch','rest','outing','flight','car','other'].forEach(function(k){ty[k]=typeLabel(k)});(state.saints||[]).forEach(function(x){sa[x.id]=sName(x.id)});var j=JSON.stringify({lang:lang,types:ty,saints:sa});if(j!==pushLang.last){pushLang.last=j;TourBridge.setLang(j)}}catch(x){}}
 window.appBack=function(){if(mstack.length){history.back();return true}return false};
 var liveVer=null,liveBusy=false;
 function liveTick(){
@@ -2287,7 +2290,7 @@ function liveTick(){
    if(document.querySelector('.modal')||ui.dirty>0)return;
    liveVer=v;state=res.data;normState();autoTour();ui.base=JSON.stringify(state);
    try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}
-   render();try{window.TourBridge&&TourBridge.resync&&TourBridge.resync()}catch(x){}})
+   render();pushLang();try{window.TourBridge&&TourBridge.resync&&TourBridge.resync()}catch(x){}})
  }).catch(function(){}).then(function(){liveBusy=false})}
 setInterval(liveTick,8000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(liveTick,300)});
@@ -2304,7 +2307,7 @@ function enter(pass){
  if(!fast){ui.busy=true;render()}
  return Promise.race([rpc('get_tour_state',{p_passcode:pass}),new Promise(function(_,rj){setTimeout(function(){rj({message:'timeout'})},10000)})]).then(function(res){
   if(!res||!res.data||!res.data.events)throw {message:'empty'};
-  setPass(pass);try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}ME=res.saint_id||'mm';state=res.data;normState();autoTour();ui.role=res.role;ui.admin=!!res.admin;ui.canAddTours=!!res.admin||(res.role==='editor'&&res.can_add_tours!==false);ui.gname=res.name||'';ui.gsaint=res.saint_id||'';ME=ui.gsaint||'mm';if(ui.gsaint&&ui.viaLink){ui.sel=[ui.gsaint];saveSel()}ui.viaLink=false;ui.editTours=(res.role==='editor'&&Array.isArray(res.edit_tours))?res.edit_tours:null;ui.canEdit=res.role==='editor'&&(!scoped()||ui.editTours.length>0);if(scoped()&&ui.editTours.length===1&&!ui.tourSel){ui.tourSel=ui.editTours[0];try{localStorage.setItem('tourSel',ui.tourSel)}catch(x){}}ui.base=JSON.stringify(state);ui.offline=false;var dr=ui.canEdit?readDraft(pass):null;if(dr){try{state=mergeState(JSON.parse(dr.base),dr.state,state);normState();ui.dirty=1;ui.pendingSync=true}catch(x){}}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());render();loadTithi();remRefresh().then(render);prefetchPics();if(ui.pendingSync){ui.pendingSync=false;ui.fromDraft=true;save()}
+  setPass(pass);try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}ME=res.saint_id||'mm';state=res.data;normState();autoTour();ui.role=res.role;ui.admin=!!res.admin;ui.canAddTours=!!res.admin||(res.role==='editor'&&res.can_add_tours!==false);ui.gname=res.name||'';ui.gsaint=res.saint_id||'';ME=ui.gsaint||'mm';if(ui.gsaint&&ui.viaLink){ui.sel=[ui.gsaint];saveSel()}ui.viaLink=false;ui.editTours=(res.role==='editor'&&Array.isArray(res.edit_tours))?res.edit_tours:null;ui.canEdit=res.role==='editor'&&(!scoped()||ui.editTours.length>0);if(scoped()&&ui.editTours.length===1&&!ui.tourSel){ui.tourSel=ui.editTours[0];try{localStorage.setItem('tourSel',ui.tourSel)}catch(x){}}ui.base=JSON.stringify(state);ui.offline=false;var dr=ui.canEdit?readDraft(pass):null;if(dr){try{state=mergeState(JSON.parse(dr.base),dr.state,state);normState();ui.dirty=1;ui.pendingSync=true}catch(x){}}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());render();pushLang();loadTithi();remRefresh().then(render);prefetchPics();if(ui.pendingSync){ui.pendingSync=false;ui.fromDraft=true;save()}
  }).catch(function(err){
   ui.busy=false;
   if(fast&&!/bad_passcode/.test(JSON.stringify(err||{}))){ui.offline=true;render();return}

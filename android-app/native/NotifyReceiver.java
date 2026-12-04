@@ -18,7 +18,7 @@ public class NotifyReceiver extends BroadcastReceiver {
       NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
       String ch = "t_" + ty;
       if (Build.VERSION.SDK_INT >= 26) {
-        NotificationChannel nc = new NotificationChannel(ch, TourSync.typeName(ty), NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel nc = new NotificationChannel(ch, TourSync.typeName(c, ty), NotificationManager.IMPORTANCE_HIGH);
         nc.setSound(null, null);
         nm.createNotificationChannel(nc);
       }

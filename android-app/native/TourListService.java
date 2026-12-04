@@ -37,28 +37,41 @@ public class TourListService extends RemoteViewsService {
         int txt = lum > 0.45 ? 0xFF3A2E00 : 0xFFFFFFFF;
         rv.setInt(R.id.iroot, "setBackgroundResource", e.now ? R.drawable.ring_now : R.drawable.ring_next);
         rv.setInt(R.id.ihead, "setBackgroundColor", col);
-        rv.setTextViewText(R.id.it1, e.st.isEmpty() ? "All day" : TourSync.clock(e.start));
-        rv.setTextViewText(R.id.it2, e.en.isEmpty() ? "" : "– " + TourSync.clock(e.end));
-        rv.setTextViewText(R.id.itype, TourSync.typeName(e.type));
+        rv.setTextViewText(R.id.it1, e.st.isEmpty() ? TourSync.w(c, "All day") : TourSync.clock(c, e.start));
+        rv.setTextViewText(R.id.it2, e.en.isEmpty() ? "" : "– " + TourSync.clock(c, e.end));
+        rv.setTextViewText(R.id.itype, TourSync.typeName(c, e.type));
         rv.setTextColor(R.id.it1, txt); rv.setTextColor(R.id.it2, txt); rv.setTextColor(R.id.itype, txt);
-        rv.setTextViewText(R.id.istate, e.now ? "ON" : "UPCOMING");
+        rv.setTextViewText(R.id.istate, TourSync.w(c, e.now ? "ON" : "UPCOMING"));
         rv.setTextColor(R.id.istate, col);
         rv.setViewVisibility(R.id.itoday, i > 0 ? View.VISIBLE : View.GONE);
         rv.setOnClickFillInIntent(R.id.itoday, fill("today", null));
         int tile = c.getResources().getIdentifier(TourSync.tileName(e.type), "drawable", c.getPackageName());
         if (tile != 0) rv.setImageViewResource(R.id.ibg, tile);
-        rv.setTextViewText(R.id.ititle, e.title.isEmpty() ? TourSync.typeName(e.type) : e.title);
-        if (e.yajman.isEmpty()) rv.setViewVisibility(R.id.iy, View.GONE);
-        else { rv.setViewVisibility(R.id.iy, View.VISIBLE); rv.setTextViewText(R.id.iy, "Yajman   " + e.yajman); }
-        String place = e.place.isEmpty() ? "" : e.place + " · ";
+        rv.setTextViewText(R.id.ititle, e.title.isEmpty() ? TourSync.typeName(c, e.type) : e.title);
+        String line = "";
+        String vn = TourSync.saintName(c, e.vakta), who = "pravachan".equals(e.type) ? "Pravakta" : "Vakta";
+        boolean mine = !e.vakta.isEmpty() && e.vakta.equals(TourSync.me(c));
+        String dayTag = e.day > 0 ? TourSync.w(c, "Day") + " " + TourSync.dg(c, String.valueOf(e.day)) : "";
+        if (!vn.isEmpty()) line = mine ? TourSync.w(c, "You are " + who) + " \u00b7 " + vn : TourSync.w(c, who) + "   " + vn;
+        else if (!e.yajman.isEmpty()) line = TourSync.w(c, "Yajman") + "   " + e.yajman;
+        if (!dayTag.isEmpty()) line = line.isEmpty() ? dayTag : dayTag + " \u00b7 " + line;
+        if (line.isEmpty()) rv.setViewVisibility(R.id.iy, View.GONE);
+        else { rv.setViewVisibility(R.id.iy, View.VISIBLE); rv.setTextViewText(R.id.iy, line); }
+        String tt = TourSync.tithi(c, e.date);
+        String dw = TourSync.dayWord(c, e.start);
+        String tail = e.now ? TourSync.w(c, "ends in") : TourSync.w(c, "starts in");
+        int room = 44 - tail.length() - tt.length() - (e.now ? 0 : dw.length()) - 9;
+        String pl = e.place;
+        if (pl.length() > Math.max(room, 8)) pl = pl.substring(0, Math.max(room, 8) - 1) + "\u2026";
+        String place = (tt.isEmpty() ? "" : tt + " \u00b7 ") + (pl.isEmpty() ? "" : pl + " \u00b7 ");
         long target = e.now ? e.end : e.start, left = target - now;
         if (left > 0 && left < 48L * 3600000L) {
-          rv.setTextViewText(R.id.isub, (e.now ? "" : TourSync.dayWord(e.start) + " · ") + place + (e.now ? "ends in" : "starts in"));
+          rv.setTextViewText(R.id.isub, (e.now ? "" : dw + " \u00b7 ") + place + tail);
           rv.setViewVisibility(R.id.ichrono, View.VISIBLE);
           rv.setChronometerCountDown(R.id.ichrono, true);
           rv.setChronometer(R.id.ichrono, SystemClock.elapsedRealtime() + left, null, true);
         } else {
-          rv.setTextViewText(R.id.isub, TourSync.dayWord(e.start) + " · " + place + "in " + TourSync.inWords(left));
+          rv.setTextViewText(R.id.isub, dw + " \u00b7 " + place + (TourSync.gu(c) ? "" : "in ") + TourSync.inWords(c, left));
           rv.setViewVisibility(R.id.ichrono, View.GONE);
         }
         if (e.now && e.end > e.start) {

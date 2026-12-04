@@ -39,6 +39,17 @@ public class TourSync {
     }}).start();
   }
 
+  static String get(String u) throws Exception {
+    HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
+    h.setConnectTimeout(15000); h.setReadTimeout(20000);
+    if (h.getResponseCode() != 200) return null;
+    BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"));
+    StringBuilder sb = new StringBuilder(); String ln;
+    while ((ln = r.readLine()) != null) sb.append(ln);
+    r.close();
+    return sb.toString();
+  }
+
   static String post(String fn, JSONObject body) throws Exception {
     HttpURLConnection h = (HttpURLConnection) new URL("https://ootwnvkrnidjhmnhuvfz.supabase.co/rest/v1/rpc/" + fn).openConnection();
     h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(15000); h.setReadTimeout(20000);
@@ -60,11 +71,106 @@ public class TourSync {
     JSONObject body = new JSONObject().put("p_passcode", pass);
     String st = post("get_tour_state", body);
     if (st != null) sp(c).edit().putString("data", st).putLong("synced", System.currentTimeMillis()).apply();
+    try { String ti = get("https://murliman0har.github.io/Mandal/bhuj-tithi.json"); if (ti != null && ti.startsWith("{")) sp(c).edit().putString("tithi", ti).apply(); } catch (Exception ex) { }
     try { String nf = post("get_notif", body); if (nf != null) sp(c).edit().putString("cfg", nf).apply(); } catch (Exception ex) { }
     scheduleAlarms(c);
   }
 
-  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date, id, vakta; boolean multi, now; }
+  static final Map<String, String> GUW = new HashMap<String, String>();
+  static final Map<String, String[]> MON = new HashMap<String, String[]>();
+  static {
+    GUW.put("ON", "\u0a9a\u0abe\u0ab2\u0ac1");
+    GUW.put("UPCOMING", "\u0a86\u0a97\u0abe\u0aae\u0ac0");
+    GUW.put("All day", "\u0a86\u0a96\u0acb \u0aa6\u0abf\u0ab5\u0ab8");
+    GUW.put("Today", "\u0a86\u0a9c\u0ac7");
+    GUW.put("Tomorrow", "\u0a86\u0ab5\u0aa4\u0ac0\u0a95\u0abe\u0ab2\u0ac7");
+    GUW.put("starts in", "\u0ab6\u0ab0\u0ac2 \u0aa5\u0ab5\u0abe\u0aae\u0abe\u0a82");
+    GUW.put("ends in", "\u0aaa\u0ac2\u0ab0\u0ac1\u0a82 \u0aa5\u0ab5\u0abe\u0aae\u0abe\u0a82");
+    GUW.put("Yajman", "\u0aaf\u0a9c\u0aae\u0abe\u0aa8");
+    GUW.put("Vakta", "\u0ab5\u0a95\u0acd\u0aa4\u0abe");
+    GUW.put("Pravakta", "\u0aaa\u0acd\u0ab0\u0ab5\u0a95\u0acd\u0aa4\u0abe");
+    GUW.put("You are Vakta", "\u0aa4\u0aae\u0ac7 \u0ab5\u0a95\u0acd\u0aa4\u0abe \u0a9b\u0acb");
+    GUW.put("You are Pravakta", "\u0aa4\u0aae\u0ac7 \u0aaa\u0acd\u0ab0\u0ab5\u0a95\u0acd\u0aa4\u0abe \u0a9b\u0acb");
+    GUW.put("Day", "\u0aa6\u0abf\u0ab5\u0ab8");
+    GUW.put("min", "\u0aae\u0abf\u0aa8\u0abf\u0a9f");
+    GUW.put("h", "\u0a95\u0ab2\u0abe\u0a95");
+    GUW.put("days", "\u0aa6\u0abf\u0ab5\u0ab8");
+    GUW.put("Programme", "\u0a95\u0abe\u0ab0\u0acd\u0aaf\u0a95\u0acd\u0ab0\u0aae");
+    GUW.put("is starting now", "\u0ab9\u0aae\u0aa3\u0abe\u0a82 \u0ab6\u0ab0\u0ac2 \u0aa5\u0abe\u0aaf \u0a9b\u0ac7");
+    GUW.put("has ended", "\u0aaa\u0ac2\u0ab0\u0ac1\u0a82 \u0aa5\u0aaf\u0ac1\u0a82");
+    GUW.put("Sud", "\u0ab8\u0ac1\u0aa6");
+    GUW.put("Vad", "\u0ab5\u0aa6");
+    MON.put("KA", new String[]{"\u0a95\u0abe\u0ab0\u0aa4\u0a95", "Kartik"});
+    MON.put("MG", new String[]{"\u0aae\u0abe\u0a97\u0ab6\u0ab0", "Magshar"});
+    MON.put("PO", new String[]{"\u0aaa\u0acb\u0ab7", "Posh"});
+    MON.put("MA", new String[]{"\u0aae\u0ab9\u0abe", "Maha"});
+    MON.put("FA", new String[]{"\u0aab\u0abe\u0a97\u0aa3", "Fagan"});
+    MON.put("CH", new String[]{"\u0a9a\u0ac8\u0aa4\u0acd\u0ab0", "Chaitra"});
+    MON.put("VA", new String[]{"\u0ab5\u0ac8\u0ab6\u0abe\u0a96", "Vaishakh"});
+    MON.put("JE", new String[]{"\u0a9c\u0ac7\u0aa0", "Jeth"});
+    MON.put("AS", new String[]{"\u0a85\u0ab7\u0abe\u0aa2", "Ashadh"});
+  }
+  static String lang(Context c) { return sp(c).getString("lang", "en"); }
+  static boolean gu(Context c) { return "gu".equals(lang(c)); }
+  static String w(Context c, String en) { if (!gu(c)) return en; String g = GUW.get(en); return g == null ? en : g; }
+  static String dg(Context c, String s) {
+    if (!gu(c)) return s;
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) { char ch = s.charAt(i); b.append(ch >= '0' && ch <= '9' ? (char) (0x0AE6 + (ch - '0')) : ch); }
+    return b.toString();
+  }
+  static JSONObject labels(Context c) { try { return new JSONObject(sp(c).getString("labels", "{}")); } catch (Exception e) { return new JSONObject(); } }
+  static String typeName(Context c, String t) {
+    String v = labels(c).optJSONObject("types") == null ? "" : labels(c).optJSONObject("types").optString(t, "");
+    return v.isEmpty() ? typeName(t) : v;
+  }
+  static String saintName(Context c, String id) {
+    if (id == null || id.isEmpty()) return "";
+    if (id.charAt(0) == '~') return id.substring(1);
+    JSONObject s = labels(c).optJSONObject("saints");
+    String v = s == null ? "" : s.optString(id, "");
+    if (!v.isEmpty()) return v;
+    try {
+      JSONArray a = new JSONObject(sp(c).getString("data", "{}")).getJSONObject("data").optJSONArray("saints");
+      if (a != null) for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); if (id.equals(o.optString("id"))) return o.optString("name", ""); }
+    } catch (Exception e) { }
+    return "";
+  }
+  static String me(Context c) {
+    try { JSONObject r = new JSONObject(sp(c).getString("data", "{}")); return r.isNull("saint_id") ? "" : r.optString("saint_id", ""); } catch (Exception e) { return ""; }
+  }
+  static JSONObject tithiCache; static String tithiRaw = "";
+  static String tithi(Context c, String date) {
+    try {
+      String raw = sp(c).getString("tithi", "");
+      if (raw.isEmpty()) return "";
+      if (tithiCache == null || !raw.equals(tithiRaw)) { tithiCache = new JSONObject(raw); tithiRaw = raw; }
+      JSONArray x = tithiCache.optJSONArray(date);
+      if (x == null || x.length() < 3) return "";
+      String[] m = MON.get(x.optString(0));
+      if (m == null) return "";
+      boolean g = gu(c);
+      String p = "s".equals(x.optString(1)) ? (g ? GUW.get("Sud") : "Sud") : (g ? GUW.get("Vad") : "Vad");
+      return dg(c, (g ? m[0] : m[1]) + " " + p + " " + x.optString(2));
+    } catch (Exception e) { return ""; }
+  }
+  static String clock(Context c, long t) { return dg(c, clock(t)); }
+  static String dayWord(Context c, long t) {
+    String d = dayWord(t);
+    if ("Today".equals(d) || "Tomorrow".equals(d)) return w(c, d);
+    if (!gu(c)) return d;
+    return dg(c, new SimpleDateFormat("EEE d MMM", new Locale("gu", "IN")).format(new Date(t)));
+  }
+  static String inWords(Context c, long ms) {
+    long m = ms / 60000L; String r;
+    if (!gu(c)) return inWords(ms);
+    if (m < 60) r = Math.max(m, 1) + " " + w(c, "min");
+    else if (m < 48 * 60) r = (m / 60) + " " + w(c, "h") + (m % 60 > 0 && m < 10 * 60 ? " " + (m % 60) + " " + w(c, "min") : "");
+    else r = (m / 1440) + " " + w(c, "days");
+    return dg(c, r) + "\u0aae\u0abe\u0a82";
+  }
+
+  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date, id, vakta; int day; boolean multi, now; }
 
   static List<Ev> upcoming(Context c) {
     List<Ev> out = new ArrayList<Ev>();
@@ -76,6 +182,15 @@ public class TourSync {
       JSONArray evs = resp.getJSONObject("data").getJSONArray("events");
       SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
       long now = System.currentTimeMillis();
+      Map<String, TreeSet<String>> ser = new HashMap<String, TreeSet<String>>();
+      for (int i = 0; i < evs.length(); i++) {
+        JSONObject e = evs.getJSONObject(i);
+        if ("parayan".equals(e.optString("type")) && !e.optString("date").isEmpty()) {
+          String k = e.optString("title", "") + "|" + e.optString("place", "");
+          if (!ser.containsKey(k)) ser.put(k, new TreeSet<String>());
+          ser.get(k).add(e.optString("date"));
+        }
+      }
       for (int i = 0; i < evs.length(); i++) {
         JSONObject e = evs.getJSONObject(i);
         JSONArray sa = e.optJSONArray("saints");
@@ -99,6 +214,10 @@ public class TourSync {
         }
         v.multi = !endDate.equals(date);
         v.id = e.optString("id", ""); v.vakta = e.optString("vakta", "");
+        if ("parayan".equals(type)) {
+          TreeSet<String> ds = ser.get(title0(e));
+          if (ds != null && ds.size() > 1) { int n = 0; for (String x : ds) { n++; if (x.equals(date)) break; } v.day = n; }
+        }
         v.phone = e.optString("phone", "").replaceAll("[^+\\d]", ""); v.yajman = e.optString("yajman", ""); v.date = date;
         v.label = title; v.title = title; v.type = type; v.st = st; v.en = en; v.place = e.optString("place", "");
         if (st.isEmpty()) v.start = Math.max(v.start, 0);
@@ -109,6 +228,8 @@ public class TourSync {
     } catch (Exception ex) { }
     return out;
   }
+
+  static String title0(JSONObject e) { return e.optString("title", "") + "|" + e.optString("place", ""); }
 
   static String dayWord(long t) {
     Calendar a = Calendar.getInstance(), b = Calendar.getInstance(); b.setTimeInMillis(t);
@@ -144,14 +265,7 @@ public class TourSync {
   // Cards for the swipe widget: the running programme first (if any), then the next ones.
   static List<Ev> cards(Context c) {
     long now = System.currentTimeMillis();
-    List<Ev> all = new ArrayList<Ev>(), out = new ArrayList<Ev>();
-    String me = "";
-    try { JSONObject r = new JSONObject(sp(c).getString("data", "{}")); me = r.isNull("saint_id") ? "" : r.optString("saint_id", ""); } catch (Exception ex) { }
-    // Parayan and Pravachan show on the widget only for the saint who is the Vakta / Pravakta of that programme.
-    for (Ev e : upcoming(c)) {
-      if (!me.isEmpty() && ("parayan".equals(e.type) || "pravachan".equals(e.type)) && !me.equals(e.vakta)) continue;
-      all.add(e);
-    }
+    List<Ev> all = upcoming(c), out = new ArrayList<Ev>();
     Ev run = null;
     for (Ev e : all) {
       if (!e.multi && !e.st.isEmpty() && e.start <= now && e.end >= now) { run = e; e.now = true; break; }
@@ -314,8 +428,10 @@ public class TourSync {
             : (m > 0 ? "starts in " + (m >= 60 && m % 60 == 0 ? (m / 60) + (m == 60 ? " hour" : " hours") : m + " min") : "is starting now");
           Intent i = new Intent(c, NotifyReceiver.class);
           i.putExtra("ty", e.type);
-          i.putExtra("ti", e.title.isEmpty() ? typeName(e.type) : e.title);
-          i.putExtra("bd", typeName(e.type) + " · " + phrase + (e.place.isEmpty() ? "" : " · " + e.place));
+          i.putExtra("ti", e.title.isEmpty() ? typeName(c, e.type) : e.title);
+          if (gu(c)) phrase = endA ? (m > 0 ? dg(c, m + " " + w(c, "min")) + "\u0aae\u0abe\u0a82 " + "\u0aaa\u0ac2\u0ab0\u0ac1\u0a82" : w(c, "has ended"))
+            : (m > 0 ? dg(c, m + " " + w(c, "min")) + "\u0aae\u0abe\u0a82 " + "\u0ab6\u0ab0\u0ac2" : w(c, "is starting now"));
+          i.putExtra("bd", typeName(c, e.type) + " · " + phrase + (e.place.isEmpty() ? "" : " · " + e.place));
           String spk = sound ? resolveText(a.optString("text", ""), e) : "";
           if (!spk.isEmpty()) voices.add(spk);
           i.putExtra("sp", spk);
