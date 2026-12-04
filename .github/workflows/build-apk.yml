@@ -52,6 +52,8 @@ jobs:
           s=open(f).read()
           blk='android {\n    signingConfigs {\n        debug {\n            storeFile file("'+k+'")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\n'
           assert 'android {\n' in s
+          assert 'buildTypes {\n' in s
+          s=s.replace('buildTypes {\n','buildTypes {\n        debug {\n            debuggable false\n        }\n',1)
           s=s.replace('android {\n',blk,1)
           open(f,'w').write(s)
           PY
