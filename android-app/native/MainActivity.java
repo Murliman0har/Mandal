@@ -23,6 +23,11 @@ public class MainActivity extends BridgeActivity {
         TourSync.refreshWidgets(c); TourSync.updateWidgets(c); TourSync.syncAsync(c);
       } catch (Exception e) { }
     }
+    @JavascriptInterface public String deviceId() { try { String a = android.provider.Settings.Secure.getString(c.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID); return a == null ? "" : a; } catch (Exception e) { return ""; } }
+    @JavascriptInterface public String deviceName() {
+      try { String n = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name"); if (n != null && !n.trim().isEmpty()) return n.trim(); } catch (Exception e) { }
+      return "";
+    }
     @JavascriptInterface public void resync() { TourSync.syncAsync(c); }
     @JavascriptInterface public String diag() { return TourSync.diag(c); }
     @JavascriptInterface public void openSettings() { try { android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName()).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); } catch (Exception e) { } }

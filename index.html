@@ -2094,7 +2094,7 @@ function openAdmin(){
  modal.append(form);document.body.append(modal);backable(modal);load()}
 
 // Devices: each phone gets its own ID and checks in, so the admin can see which phones use each link.
-function devId(){var k='devId',v='';try{v=localStorage.getItem(k)||''}catch(x){}if(!v){v=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12));try{localStorage.setItem(k,v)}catch(x){}}return v}
+function devId(){try{if(window.TourBridge&&TourBridge.deviceId){var ai=String(TourBridge.deviceId()||'');if(ai.length>=8)return 'a-'+ai}}catch(x){}var k='devId',v='';try{v=localStorage.getItem(k)||''}catch(x){}if(!v){v=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12));try{localStorage.setItem(k,v)}catch(x){}}return v}
 function devKind(){if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())return 'app';try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return 'home'}catch(x){}return 'website'}
 var _devModel=null;
 function devModel(){if(_devModel)return Promise.resolve(_devModel);var ua=navigator.userAgent||'',br=/Edg\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung Internet':/CriOS|Chrome\//.test(ua)?'Chrome':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'';
@@ -2106,7 +2106,7 @@ function devModel(){if(_devModel)return Promise.resolve(_devModel);var ua=naviga
 function devName(m){var t={'SM-':'Samsung ','CPH':'Oppo ','RMX':'Realme ','V2':'Vivo V2','M2':'Xiaomi M2','220':'Xiaomi 220','23':'Xiaomi 23','Pixel':'Google Pixel'};if(/^(Pixel|Redmi|POCO|Mi |Galaxy|OnePlus|Nokia|moto|Infinix|Nothing|realme|vivo|OPPO|iQOO|Samsung)/i.test(m))return m;for(var k in t)if(m.indexOf(k)===0)return k==='Pixel'?m:(t[k].trim()+' '+m);return m}
 var _devBusy=false;
 function touchDevice(){var pw=getPass();if(!pw||!ui.authed||_devBusy||!navigator.onLine)return;_devBusy=true;
- devModel().then(function(md){return rpc('touch_device',{p_passcode:pw,p_device:devId(),p_model:md,p_kind:devKind()})}).then(function(r){
+ devModel().then(function(md){return rpc('touch_device',{p_passcode:pw,p_device:devId(),p_model:md,p_kind:devKind(),p_name:(function(){try{return window.TourBridge&&TourBridge.deviceName?String(TourBridge.deviceName()||''):''}catch(x){return ''}})()})}).then(function(r){
   if(r==='removed'&&getPass()===pw){setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}
    alert(lang==='gu'?'આ ફોનને એડમિને દૂર કર્યો છે. વધુ માહિતી માટે એડમિનનો સંપર્ક કરો.':'The admin has removed this phone from the app. Please contact the admin.');location.replace(location.pathname)}
  }).catch(function(){}).then(function(){_devBusy=false})}
@@ -2126,8 +2126,8 @@ function openDevices(){
   var ic=d.kind==='app'||d.kind==='home'?'📱':/PC|Mac/.test(d.model||'')?'💻':'🌐',kl={app:'APP',home:'HOME SCREEN',website:'WEBSITE'}[d.kind]||'WEBSITE';
   return h('div',{style:'display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:9px 0'+(d.removed?';opacity:.55':'')},
    h('span',{style:'font-size:20px;width:26px;text-align:center',text:ic}),
-   h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700;font-size:14px'},(d.model||'Unknown phone')+' ',h('span',{style:'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--soft);color:var(--muted)',text:kl})),
-    h('div',{class:'faint',style:'font-size:12px'},h('span',{style:'display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:'+(on&&!d.removed?'var(--now)':'#9AA3B2')}),d.removed?'Removed · cannot open the app':devAgo(d.last_seen)+' · first used '+devDay(d.first_seen))),
+   h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700;font-size:14px'},(d.model||'Unknown phone')+((d.label||d.devname)?' ('+(d.label||d.devname)+')':'')+' ',h('span',{style:'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--soft);color:var(--muted)',text:kl})),
+    h('div',{class:'faint',style:'font-size:12px'},h('span',{style:'display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:'+(on&&!d.removed?'var(--now)':'#9AA3B2')}),d.removed?'Removed · cannot open the app':devAgo(d.last_seen)+' · first used '+devDay(d.first_seen),' ',h('a',{href:'#',style:'color:var(--accent);font-weight:600;margin-left:4px',onclick:function(ev){ev.preventDefault();var v=prompt('Name this phone, for example S26 Ultra',d.label||d.devname||'');if(v===null)return;rpc('admin_set_label',{p_passcode:pass,p_id:d.id,p_label:v}).then(function(){load(true)}).catch(function(e){msg=adminErr(e);draw()})}},'Rename'))),
    d.removed?h('button',{class:'btn sm',type:'button',onclick:function(){act(d.id,'allow')}},'Allow again'):
     h('button',{class:'btn sm',type:'button',style:'color:var(--accent)',onclick:function(){if(confirm('Remove '+(d.model||'this phone')+'? It will be signed out and cannot open the app again with this link.'))act(d.id,'remove')}},'Remove'))}
  function card(s,g,ds){var act_=ds.filter(function(d){return !d.removed}),flag=act_.length>1&&act_.some(isNew);
