@@ -803,9 +803,9 @@ function cashSync(){cashInit();if(CS.busy)return CS.busy;if(!ui.authed||!ui.canE
  function flush(){var q=cashQueue(),i=q.findIndex(function(o){return o.pass===pass});if(i<0)return Promise.resolve();var o=q[i],body={p_passcode:pass};for(var k in o.body)body[k]=o.body[k];
   function done(){var n=cashQueue(),j=n.findIndex(function(x){return x.qid===o.qid});if(j>-1)n.splice(j,1);cashStore('cashOutbox',n)}
   return rpc(o.fn,body).then(function(){done();return flush()},function(err){if(err&&(err.code==='28000'||/^2[23]/.test(err.code||''))){done();alert('A cashier change could not be saved: '+(err.message||err.code));return flush()}throw err})}
- CS.busy=flush().then(function(){return rpc('cash_list',{p_passcode:pass})}).then(function(r){if(pass!==getPass())return false;CS.srv=r.entries||[];CS.skips=r.skips||[];CS.at=Date.now();cashStore('cashCache',{pass:pass,entries:CS.srv,skips:CS.skips});return true}).catch(function(){return false}).then(function(ok){CS.busy=null;if(CS.redraw)CS.redraw();return ok});
+ CS.busy=flush().then(function(){return rpc('cash_list',{p_passcode:pass})}).then(function(r){if(pass!==getPass())return false;CS.srv=r.entries||[];CS.skips=r.skips||[];CS.at=Date.now();cashStore('cashCache',{pass:pass,entries:CS.srv,skips:CS.skips});return true}).catch(function(){return false}).then(function(ok){CS.busy=null;if(CS.redraw)CS.redraw();cashRefreshCards();return ok});
  return CS.busy}
-function cashDo(fn,body){cashInit();var q=cashQueue();q.push({qid:cashId(),pass:CS.pass,fn:fn,body:body});cashStore('cashOutbox',q);if(CS.redraw)CS.redraw();var b=CS.busy||Promise.resolve();b.then(cashSync)}
+function cashDo(fn,body){cashInit();var q=cashQueue();q.push({qid:cashId(),pass:CS.pass,fn:fn,body:body});cashStore('cashOutbox',q);if(CS.redraw)CS.redraw();cashRefreshCards();var b=CS.busy||Promise.resolve();b.then(cashSync)}
 function cashId(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,function(){return (Math.random()*16|0).toString(16)})}
 function cashTour(id){var t=visT().find(function(x){return x.id===id});return t&&ui.canEdit&&canEditTour(t)?t:null}
 function cashPlaces(t){var s={},o=[];(t.stays||[]).forEach(function(x){if(x.place&&x.place!=='India'&&!s[x.place]){s[x.place]=1;o.push(x.place)}});return o}
@@ -830,8 +830,25 @@ function cashPre(e,day){if(!(e.type in CASH_SEVA)||!ui.canEdit)return null;var m
   if(!st){var c=(t.stays||[]).filter(function(x){return x.place!=='India'&&x.start<=date&&date<=x.end}).sort(function(a,b){return a.start<b.start?-1:1});st=c[c.length-1]}
   p=st?st.place:''}
  return {t:t,key:key,mandir:p,seva:CASH_SEVA[e.type]==null?'':SEVA[CASH_SEVA[e.type]],cur:cashCur(t,p),name:e.yajman||'',date:date,type:e.type,label:e.type==='car'?'Mandir shift':evTypeLabel(e)}}
+// Who added it: the admin shows by name, editors by their own name. Not yet sent entries are this person's own.
+function cashBy(x){var n=x.by||(ui.admin?'Admin':ui.gname||'Admin');return n==='Admin'?'Murlimanohar':n}
+function cashDone(p){return cashAll().filter(function(x){return x.tour===p.t.id&&!x.out&&x.key===p.key})}
+// A small figure on the card: yellow zero until seva is added, then the green total of every gift.
+function cashMark(b,p){var d=cashDone(p),txt=cashText(d,p.cur),lab=d.length?txt+' seva added':'Add seva';
+ b.textContent=txt;b.setAttribute('style','display:block;width:max-content;margin:4px 0 0 auto;font-size:14px;font-weight:700;line-height:1;padding:6px 11px;border-radius:14px;cursor:pointer;position:relative;z-index:2;border:1.5px solid '+(d.length?CASH_G+';color:#fff;background:'+CASH_G:'#d9a400;color:#5c4200;background:#ffe27a'));b.setAttribute('aria-label',lab);b.title=lab}
+function cashTap(p){var done=false,once=function(){if(done)return;done=true;if(cashDone(p).length)openCashDone(p);else openCashIn(p.t,{pre:p})};
+ cashSync().then(once,once);setTimeout(once,2500)}
+function openCashDone(p){var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Seva added'}),box=h('div',{class:'form'}),d=cashDone(p);
+ box.append(h('h2',{style:'margin:0;color:'+CASH_G,text:'Total '+cashText(d,p.cur)}),h('p',{style:'margin:0;font-weight:600',text:p.label+(p.mandir?' · '+p.mandir:'')+' · '+cashDate(p.date)}));
+ d.forEach(function(x){box.append(h('div',{style:'border:1px solid var(--line);border-left:5px solid '+CASH_G+';border-radius:12px;padding:10px 12px;background:var(--surface);display:flex;justify-content:space-between;align-items:center;gap:10px'},
+  h('div',{},h('div',{style:'font-size:20px;font-weight:800;color:'+CASH_G,text:x.cur+cashNum(x.amt)}),h('div',{class:'note',text:[x.name,'Added by '+cashBy(x),x.note].filter(Boolean).join(' · ')})),
+  h('button',{class:'btn sm',type:'button',onclick:function(){modal.remove();openCashIn(p.t,{entry:x})}},'Edit')))});
+ var more={};for(var k in p)more[k]=p[k];more.name='';
+ box.append(h('div',{class:'row'},h('button',{class:'btn',type:'button',style:'color:#fff;background:'+CASH_G,onclick:function(){modal.remove();openCashIn(p.t,{pre:more})}},'+ Add gift'),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},'Close')));
+ modal.append(box);document.body.append(modal);backable(modal)}
+function cashRefreshCards(){document.querySelectorAll('[data-cash]').forEach(function(b){if(b._p)cashMark(b,b._p)})}
 function evCard(e,isNow,isNext){var el=evCard0(e,isNow,isNext),p=cashPre(e);
- if(p)el.querySelector('.body').append(h('button',{type:'button','data-cash':e.id,'aria-label':'Add seva',title:'Add seva',style:'display:block;margin:6px 0 0 auto;font-size:22px;line-height:1;padding:8px 14px;border-radius:22px;border:2px solid '+CASH_G+';background:#e8f6ec;cursor:pointer;position:relative;z-index:2',onclick:function(){cashSync();openCashIn(p.t,{pre:p})}},'💸'));
+ if(p){var btn=h('button',{type:'button','data-cash':e.id,onclick:function(){cashTap(p)}});btn._p=p;cashMark(btn,p);el.querySelector('.body').append(btn)}
  return el}
 
 // --- Forms ---
@@ -896,7 +913,7 @@ function openCashier(t){var modal=h('div',{class:'modal',role:'dialog','aria-mod
   if(!o)return w;if(!rows.length)w.append(h('div',{class:'note',style:'padding:0 12px 10px 30px',text:'Nothing added yet.'}));
   var by={};rows.forEach(function(x){(by[x.seva]=by[x.seva]||[]).push(x)});
   Object.keys(by).forEach(function(k){w.append(h('div',{style:'display:flex;justify-content:space-between;gap:10px;padding:8px 12px 2px 30px;border-top:1px solid var(--line);font-weight:600;font-size:14px'},h('span',{text:k}),h('span',{style:'color:'+c,text:cashText(by[k])})));
-   by[k].forEach(function(x){w.append(h('button',{type:'button','data-entry':x.entry.id,title:'Edit or delete',style:'all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:6px 12px 8px 30px;font-size:13px;opacity:.8',onclick:function(){(x.entry.out?openCashOut:openCashIn)(t,{entry:x.entry})}},h('span',{text:[x.info,cashDate(x.entry.date),x.entry.note,x.entry.by].filter(Boolean).join(' · ')}),h('span',{style:'white-space:nowrap',text:x.cur+cashNum(x.amt)+' ✎'})))})});
+   by[k].forEach(function(x){w.append(h('button',{type:'button','data-entry':x.entry.id,title:'Edit or delete',style:'all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:6px 12px 8px 30px;font-size:13px;opacity:.8',onclick:function(){(x.entry.out?openCashOut:openCashIn)(t,{entry:x.entry})}},h('span',{text:[x.info,cashDate(x.entry.date),x.entry.note,cashBy(x.entry)].filter(Boolean).join(' · ')}),h('span',{style:'white-space:nowrap',text:x.cur+cashNum(x.amt)+' ✎'})))})});
   return w}
  function draw(){if(!document.body.contains(modal)&&box.childNodes.length){CS.redraw=null;return}var sc=modal.scrollTop,sf=box.scrollTop;box.textContent='';
   var list=cashAll().filter(function(x){return x.tour===t.id}),ins=list.filter(function(x){return !x.out}),outs=list.filter(function(x){return x.out});
@@ -937,7 +954,7 @@ function openCashDue(){var modal=h('div',{class:'modal',role:'dialog','aria-moda
 function cashBusyScreen(){var a=document.activeElement;return !!document.querySelector('.modal,.drawer')||!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
 // Always fetch the newest list first, so a seva another editor already entered is not asked again.
 function cashTick(){if(!ui.authed||!ui.canEdit||document.visibilityState!=='visible')return;cashInit();
- if(cashPending())cashSync();if(cashBusyScreen()||!cashDue().length)return;
+ if(cashPending()||(Date.now()-CS.at>25000&&document.querySelector('[data-cash]')))cashSync();if(cashBusyScreen()||!cashDue().length)return;
  cashSync().then(function(ok){if(!ok||cashBusyScreen())return;var l=cashDue();if(!l.length)return;if(l.length===1)openCashIn(l[0].t,{pre:l[0],ask:true});else openCashDue()})}
 setTimeout(cashTick,5000);setInterval(cashTick,30000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(cashTick,1500)});window.addEventListener('online',function(){cashSync()});
 function canEditTour(t){return !scoped()||ui.editTours.indexOf(t.id)>-1}
