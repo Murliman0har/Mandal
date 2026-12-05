@@ -287,7 +287,7 @@ public class TourSync {
   static void scheduleTick(Context c) {
     try {
       Intent ti = new Intent(c, TourWidget.class); ti.setAction("com.saints.tour.TICK");
-      ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).setAndAllowWhileIdle(AlarmManager.RTC, System.currentTimeMillis() + (anyRunning(c) ? 60000L : 3 * 60000L),
+      ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).setAndAllowWhileIdle(AlarmManager.RTC, System.currentTimeMillis() + 60000L,
         PendingIntent.getBroadcast(c, 77, ti, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     } catch (Exception ex) { }
   }

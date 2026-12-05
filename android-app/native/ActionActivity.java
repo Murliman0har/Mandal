@@ -13,6 +13,7 @@ public class ActionActivity extends Activity {
     super.onCreate(b);
     try {
       Intent in = getIntent();
+      TourSync.sp(this).edit().putLong("touch", System.currentTimeMillis()).apply();
       String act = in.getStringExtra("act"), v = in.getStringExtra("val");
       if ("tel".equals(act)) startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + v)));
       else if ("wa".equals(act)) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + v)));
