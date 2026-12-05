@@ -788,6 +788,158 @@ function shiftStay(d,base,tours,live,who){var vid={};(tours||viewTours()).forEac
 function tourStay(t,d,i){return shiftStay(d,stayIn([t],d),[t],true,i)}
 function stayFor(d){return shiftStay(d,stayIn(viewTours(),d),null,false,ME||'')}
 function scoped(){return Array.isArray(ui.editTours)}
+// ===== Cashier: money in and out per tour, for that tour's editors. Records live in their own protected table. =====
+var CASH_FROM='2026-12-05',CASH_G='#1e7d3c',CASH_R='#c0322b';
+var SEVA=['Dhoti · ધોતિયા','Parayan Bhet · પારાયણ ભેટ','Rasoi Bhet · રસોઈ ભેટ','Padhramani Bhet · પધરામણી ભેટ','Vastu Bhet · વાસ્તુ ભેટ'],OUTS=['✈️ Flight tickets','🛂 Visa cost','🚗 Car cost'],CURS=['£','kr','₹','$','€','AED','GMD','CFA'];
+var CS={pass:'',srv:[],skips:[],at:0,later:{},busy:null,redraw:null};
+function cashStore(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(x){}return null}
+function cashQueue(){var q=cashStore('cashOutbox');return Array.isArray(q)?q:[]}
+function cashInit(){var p=getPass();if(CS.pass===p)return;CS.pass=p;CS.at=0;CS.later={};var c=cashStore('cashCache');if(c&&c.pass===p){CS.srv=c.entries||[];CS.skips=c.skips||[]}else{CS.srv=[];CS.skips=[]}}
+function cashAll(){cashInit();var l=CS.srv.slice();cashQueue().forEach(function(o){if(o.pass!==CS.pass)return;if(o.fn==='cash_save'){var en=o.body.p_entry,i=l.findIndex(function(x){return x.id===en.id});if(i>-1)l[i]=en;else l.push(en)}else if(o.fn==='cash_delete')l=l.filter(function(x){return x.id!==o.body.p_id})});return l}
+function cashSkipped(){cashInit();return CS.skips.concat(cashQueue().filter(function(o){return o.pass===CS.pass&&o.fn==='cash_skip'}).map(function(o){return o.body.p_tour+'|'+o.body.p_key}))}
+function cashPending(){return cashQueue().filter(function(o){return o.pass===getPass()}).length}
+// Send waiting changes one by one, then fetch the latest list. Nothing is dropped when the network is down.
+function cashSync(){cashInit();if(CS.busy)return CS.busy;if(!ui.authed||!ui.canEdit)return Promise.resolve(false);var pass=CS.pass;
+ function flush(){var q=cashQueue(),i=q.findIndex(function(o){return o.pass===pass});if(i<0)return Promise.resolve();var o=q[i],body={p_passcode:pass};for(var k in o.body)body[k]=o.body[k];
+  function done(){var n=cashQueue(),j=n.findIndex(function(x){return x.qid===o.qid});if(j>-1)n.splice(j,1);cashStore('cashOutbox',n)}
+  return rpc(o.fn,body).then(function(){done();return flush()},function(err){if(err&&(err.code==='28000'||/^2[23]/.test(err.code||''))){done();alert('A cashier change could not be saved: '+(err.message||err.code));return flush()}throw err})}
+ CS.busy=flush().then(function(){return rpc('cash_list',{p_passcode:pass})}).then(function(r){if(pass!==getPass())return false;CS.srv=r.entries||[];CS.skips=r.skips||[];CS.at=Date.now();cashStore('cashCache',{pass:pass,entries:CS.srv,skips:CS.skips});return true}).catch(function(){return false}).then(function(ok){CS.busy=null;if(CS.redraw)CS.redraw();return ok});
+ return CS.busy}
+function cashDo(fn,body){cashInit();var q=cashQueue();q.push({qid:cashId(),pass:CS.pass,fn:fn,body:body});cashStore('cashOutbox',q);if(CS.redraw)CS.redraw();var b=CS.busy||Promise.resolve();b.then(cashSync)}
+function cashId(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,function(){return (Math.random()*16|0).toString(16)})}
+function cashTour(id){var t=visT().find(function(x){return x.id===id});return t&&ui.canEdit&&canEditTour(t)?t:null}
+function cashPlaces(t){var s={},o=[];(t.stays||[]).forEach(function(x){if(x.place&&x.place!=='India'&&!s[x.place]){s[x.place]=1;o.push(x.place)}});return o}
+function cashCur(t,p){var st=(t.stays||[]).find(function(x){return x.place===p}),s=p+' '+(st&&st.region||'');return /Sweden|Mariestad|J.nk/.test(s)?'kr':/Gambia/.test(s)?'GMD':/Senegal/.test(s)?'CFA':/Dubai|UAE/.test(s)?'AED':/UK|London|Harrow|Wilsden|Stanmore|Woolwich|Cardiff|Bolton|Oldham|ISSO|Wales/.test(s)?'£':'₹'}
+function cashNum(v){return v.toLocaleString('en-GB',{maximumFractionDigits:2})}
+function cashSum(list){var m={};list.forEach(function(c){m[c.cur]=(m[c.cur]||0)+Math.round(c.amt*100)});return m}
+function cashText(list,dflt){var m=cashSum(list),k=Object.keys(m);return k.length?k.map(function(c){return c+cashNum(m[c]/100)}).join(' + '):(dflt||'')+'0'}
+function cashSplit(v,n){var p=Math.round(v*100),b=Math.floor(p/n),r=p-b*n,o=[];for(var i=0;i<n;i++)o.push((b+(i<r?1:0))/100);return o}
+function cashDate(d){return fmt(d,{day:'numeric',month:'short',year:'numeric'})}
+
+// --- Which events take money, and what the form is filled with ---
+var CASH_SEVA={padramani:3,vastu:4,lunch:2,parayan:1,car:0,katha:null,sabha:null,patotsav:null,rasotsav:null};
+function lastParayan(e){var l=state.events.filter(function(x){return x.type==='parayan'&&x.title===e.title&&x.place===e.place}).sort(function(a,b){var ka=a.date+(a.session==='morning'?'0':'1')+(a.start||''),kb=b.date+(b.session==='morning'?'0':'1')+(b.start||'');return ka<kb?-1:ka>kb?1:0});
+ var i=l.findIndex(function(x){return x.id===e.id});if(i<0)return false;var n=l[i+1];return !n||diff(e.date,n.date)>3}
+function cashShift(e){var found=null;visT().forEach(function(t){if(found||(e.tour&&e.tour!==t.id))return;var ss=(t.stays||[]).slice().sort(function(a,b){return a.start<b.start?-1:1});ss.forEach(function(s,i){if(found||!i)return;var prev=ss[i-1];if(prev.place===s.place)return;if(e.auto===s.id+':shift'||(s.start===e.date&&(!e.from||e.from===prev.place)))found={t:t,stay:s,from:prev.place}})});return found}
+function cashPre(e,day){if(!(e.type in CASH_SEVA)||!ui.canEdit)return null;var multi=!!(e.endDate&&e.endDate!==e.date),date=e.date;
+ if(multi){if(e.type==='lunch'){date=day||ui.date||e.date;if(date<e.date)date=e.date;if(date>e.endDate)date=e.endDate}else date=e.endDate}
+ var t,p='',key=e.id+(multi&&e.type==='lunch'?'@'+date:'');
+ if(e.type==='car'){if(!(e.virtual||/:shift$/.test(e.auto||'')))return null;var sh=cashShift(e);if(!sh||sh.from==='India')return null;t=cashTour(sh.t.id);if(!t)return null;p=sh.from;key='shift:'+sh.stay.id}
+ else{if(e.type==='parayan'&&!lastParayan(e))return null;t=cashTour(ownerTour(e));if(!t)return null;
+  var st=(t.stays||[]).find(function(x){return x.place===e.place&&x.place!=='India'});
+  if(!st){var c=(t.stays||[]).filter(function(x){return x.place!=='India'&&x.start<=date&&date<=x.end}).sort(function(a,b){return a.start<b.start?-1:1});st=c[c.length-1]}
+  p=st?st.place:''}
+ return {t:t,key:key,mandir:p,seva:CASH_SEVA[e.type]==null?'':SEVA[CASH_SEVA[e.type]],cur:cashCur(t,p),name:e.yajman||'',date:date,type:e.type,label:e.type==='car'?'Mandir shift':evTypeLabel(e)}}
+function evCard(e,isNow,isNext){var el=evCard0(e,isNow,isNext),p=cashPre(e);
+ if(p)el.querySelector('.body').append(h('button',{type:'button','data-cash':e.id,'aria-label':'Add seva',title:'Add seva',style:'display:block;margin:6px 0 0 auto;font-size:22px;line-height:1;padding:8px 14px;border-radius:22px;border:2px solid '+CASH_G+';background:#e8f6ec;cursor:pointer;position:relative;z-index:2',onclick:function(){cashSync();openCashIn(p.t,{pre:p})}},'💸'));
+ return el}
+
+// --- Forms ---
+function cashField(l,el){return h('div',{class:'f'},h('label',{text:l}),el)}
+function cashPick(base,used,val,first,ph,color){var extra=[];
+ used.concat(val?[val]:[]).forEach(function(v){if(base.indexOf(v)<0&&extra.indexOf(v)<0)extra.push(v)});
+ var sel=h('select',{required:true,style:color?'color:'+color+';border-color:'+color+';font-weight:600':null});
+ function fill(v){sel.textContent='';sel.append(h('option',{value:'',text:first}));base.concat(extra).forEach(function(x){sel.append(h('option',{value:x,text:x}))});sel.value=v||''}fill(val);
+ var ci=h('input',{type:'text',placeholder:ph,maxlength:'100',style:'flex:1;min-width:0'}),row=h('div',{class:'row',style:'flex-wrap:nowrap;display:none'});
+ function add(){var v=ci.value.trim();if(!v)return;if(base.indexOf(v)<0&&extra.indexOf(v)<0)extra.push(v);fill(v);ci.value='';row.style.display='none'}
+ ci.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();add()}});
+ row.append(ci,h('button',{class:'btn',type:'button',onclick:add},'Add'));
+ var plus=h('button',{class:'btn',type:'button','aria-label':ph,style:'font-size:22px;line-height:1;padding:8px 15px',onclick:function(){row.style.display='flex';ci.focus()}},'+');
+ return {sel:sel,el:h('div',{},h('div',{class:'row',style:'flex-wrap:nowrap'},h('div',{style:'flex:1;min-width:0;display:flex;flex-direction:column'},sel),plus),row)}}
+function cashAmount(cur,amt){var c=h('select',{'aria-label':'Currency',style:'width:90px;flex:none'});CURS.forEach(function(x){c.append(h('option',{value:x,text:x}))});c.value=cur;
+ var a=h('input',{type:'number',min:'0.01',step:'0.01',inputmode:'decimal',required:true,placeholder:'0','aria-label':'Amount',style:'flex:1;min-width:0'});if(amt)a.value=amt;
+ return {cur:c,amt:a,el:h('div',{class:'row',style:'flex-wrap:nowrap'},c,a)}}
+function cashButtons(modal,color,o){var del=o.entry?h('button',{class:'btn danger',type:'button',onclick:function(){if(!confirm('Delete this entry?'))return;cashDo('cash_delete',{p_id:o.entry.id});modal.remove()}},'Delete'):null;
+ return h('div',{class:'row'},h('button',{class:'btn',type:'submit',style:'color:#fff;background:'+color},'Save'),
+  h('button',{class:'btn',type:'button',onclick:function(){if(o.ask)CS.later[o.pre.t.id+'|'+o.pre.key]=1;modal.remove()}},o.ask?'Later':'Cancel'),
+  o.ask?h('button',{class:'btn',type:'button',onclick:function(){cashDo('cash_skip',{p_tour:o.pre.t.id,p_key:o.pre.key});modal.remove()}},'No seva'):null,del)}
+function openCashIn(t,o){o=o||{};var en=o.entry,pre=o.pre,modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Cash in'});
+ var places=cashPlaces(t),mv=en?en.mandir:pre?pre.mandir:'';if(mv&&places.indexOf(mv)<0)places.push(mv);
+ var mS=h('select',{required:true},h('option',{value:'',text:'Choose mandir'}));places.forEach(function(p){mS.append(h('option',{value:p,text:p}))});mS.value=mv;
+ var pk=cashPick(SEVA,cashAll().filter(function(x){return x.tour===t.id&&!x.out}).map(function(x){return x.seva}),en?en.seva:pre?pre.seva:'','Choose seva type','Write your own seva type');
+ var am=cashAmount(en?en.cur:pre?pre.cur:cashCur(t,mv),en?en.amt:'');
+ mS.addEventListener('change',function(){if(!en)am.cur.value=cashCur(t,mS.value)});
+ var nm=h('input',{type:'text',placeholder:'Haribhakt name',maxlength:'200'}),dI=h('input',{type:'date',required:true}),nt=h('input',{type:'text',maxlength:'500'});
+ nm.value=en?en.name:pre?pre.name:'';dI.value=en?en.date:pre?pre.date:today();nt.value=en?en.note:'';
+ modal.append(h('form',{class:'form',onsubmit:function(ev){ev.preventDefault();cashDo('cash_save',{p_entry:{id:en?en.id:cashId(),tour:t.id,out:false,seva:pk.sel.value,mandir:mS.value,places:[],cur:am.cur.value,amt:Math.round(+am.amt.value*100)/100,name:nm.value.trim(),note:nt.value.trim(),date:dI.value,key:en?en.key:pre?pre.key:null}});modal.remove()}},
+  h('h2',{style:'margin:0;color:'+CASH_G,text:o.ask?'Add seva?':en?'Edit Cash In':'Cash In'}),
+  o.ask?h('p',{style:'margin:0;font-weight:600',text:cashAsk(pre)}):null,
+  cashField('1. Mandir',mS),cashField('2. Seva type',pk.el),cashField('3. Amount',am.el),cashField('Name (optional)',nm),cashField('Date',dI),cashField('Note (optional)',nt),
+  cashButtons(modal,CASH_G,o)));
+ document.body.append(modal);backable(modal);if(pre&&mv&&pk.sel.value)am.amt.focus()}
+function openCashOut(t,o){o=o||{};var en=o.entry,modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Cash out'});
+ var pk=cashPick(OUTS,cashAll().filter(function(x){return x.tour===t.id&&x.out}).map(function(x){return x.seva}),en?en.seva:'','Choose expense','Write another expense',CASH_R);
+ var am=cashAmount(en?en.cur:'£',en?en.amt:''),had=en?en.places:[],places=cashPlaces(t);had.forEach(function(p){if(places.indexOf(p)<0)places.push(p)});
+ function tick(label,on){var c=h('input',{type:'checkbox',value:label,style:'width:20px;height:20px;flex:none;margin:0;accent-color:'+CASH_R});c.checked=on;return {c:c,el:h('label',{style:'display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);text-transform:none;letter-spacing:0;font-size:15px;font-weight:500;color:inherit;margin:0'},c,h('span',{text:label}))}}
+ var all=tick('Whole tour',!had.length),ts=places.map(function(p){return tick(p,had.indexOf(p)>-1)}),info=h('p',{class:'note',style:'margin:4px 0 0'});
+ function picked(){return ts.filter(function(x){return x.c.checked}).map(function(x){return x.c.value})}
+ function upd(){var p=picked(),v=+am.amt.value;info.textContent=!p.length?'Whole tour: shown once, not divided.':p.length===1?'Full amount goes to '+p[0]+'.':'Split equally between '+p.length+' mandirs'+(v>0?': about '+am.cur.value+cashNum(cashSplit(v,p.length)[0])+' each':'')+'.'}
+ all.c.addEventListener('change',function(){if(all.c.checked)ts.forEach(function(x){x.c.checked=false});else if(!picked().length)all.c.checked=true;upd()});
+ ts.forEach(function(x){x.c.addEventListener('change',function(){all.c.checked=!picked().length;upd()})});
+ am.amt.addEventListener('input',upd);am.cur.addEventListener('change',upd);upd();
+ var box=h('div',{style:'max-height:230px;overflow:auto;border:1px solid '+CASH_R+';border-radius:12px;background:var(--surface)'},all.el);ts.forEach(function(x){box.append(x.el)});
+ var dI=h('input',{type:'date',required:true}),nt=h('input',{type:'text',maxlength:'500'});dI.value=en?en.date:today();nt.value=en?en.note:'';
+ modal.append(h('form',{class:'form',onsubmit:function(ev){ev.preventDefault();cashDo('cash_save',{p_entry:{id:en?en.id:cashId(),tour:t.id,out:true,seva:pk.sel.value,mandir:'',places:picked(),cur:am.cur.value,amt:Math.round(+am.amt.value*100)/100,name:'',note:nt.value.trim(),date:dI.value,key:null}});modal.remove()}},
+  h('h2',{style:'margin:0;color:'+CASH_R,text:en?'Edit Cash Out':'Cash Out'}),cashField('1. Expense type',pk.el),cashField('2. Mandir (tick one or more)',h('div',{},box,info)),cashField('3. Amount',am.el),cashField('Date',dI),cashField('Note (optional)',nt),
+  cashButtons(modal,CASH_R,o)));
+ document.body.append(modal);backable(modal)}
+
+// --- The Cashier screen ---
+function openCashier(t){var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Cashier'}),box=h('div',{class:'form'}),on={in:false,out:false},open={},G=CASH_G,R=CASH_R;
+ function btn(l,c,fn){return h('button',{class:'btn',type:'button',style:'flex:1;padding:14px;font-weight:700;color:#fff;border-color:'+c+';background:'+c,onclick:fn},l)}
+ function card(k,l,v,c,bg){var a=on[k];return h('button',{type:'button','data-k':k,'aria-pressed':a?'true':'false',style:'flex:1;min-width:0;text-align:left;font:inherit;cursor:pointer;padding:12px;border-radius:12px;border:2px solid '+c+';background:'+(a?c:bg)+';color:'+(a?'#fff':c),onclick:function(){on[k]=!on[k];draw()}},h('div',{style:'font-size:12px',text:(a?'✓ ':'')+l}),h('div',{style:'font-size:22px;font-weight:700;overflow-wrap:anywhere',text:v}),h('div',{style:'font-size:11px',text:a?'Showing · tap to hide':'Tap to see list'}))}
+ function balance(list){var m={};list.forEach(function(c){m[c.cur]=(m[c.cur]||0)+Math.round(c.amt*100)*(c.out?-1:1)});var k=Object.keys(m);if(!k.length){k=['£'];m['£']=0}var neg=k.every(function(c){return m[c]<0}),col=neg?R:G;
+  var el=h('div',{style:'border:2px solid '+col+';border-radius:12px;padding:12px;text-align:center;background:'+(neg?'#fdecea':'#e8f6ec')},h('div',{style:'font-size:12px;font-weight:600;color:'+col,text:'Balance'}));
+  k.forEach(function(c){var v=m[c]/100;el.append(h('div',{style:'font-size:28px;font-weight:800;color:'+(v<0?R:G),text:(v<0?'−':v>0?'+':'')+c+cashNum(Math.abs(v))}))});return el}
+ function group(title,rows,c,key,bySeva){var o=open[key],w=h('div',{style:'border:1px solid var(--line);border-left:5px solid '+c+';border-radius:12px;background:var(--surface)'},
+   h('button',{type:'button','data-g':key,'aria-expanded':o?'true':'false',style:'all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:12px',onclick:function(){open[key]=!open[key];draw()}},h('b',{text:(o?'▾ ':'▸ ')+title}),h('b',{style:rows.length?'color:'+c:'opacity:.5',text:cashText(rows,rows.length?'':key==='o:*'?'£':cashCur(t,title))})));
+  if(!o)return w;if(!rows.length)w.append(h('div',{class:'note',style:'padding:0 12px 10px 30px',text:'Nothing added yet.'}));
+  var by={};rows.forEach(function(x){(by[x.seva]=by[x.seva]||[]).push(x)});
+  Object.keys(by).forEach(function(k){w.append(h('div',{style:'display:flex;justify-content:space-between;gap:10px;padding:8px 12px 2px 30px;border-top:1px solid var(--line);font-weight:600;font-size:14px'},h('span',{text:k}),h('span',{style:'color:'+c,text:cashText(by[k])})));
+   by[k].forEach(function(x){w.append(h('button',{type:'button','data-entry':x.entry.id,title:'Edit or delete',style:'all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:6px 12px 8px 30px;font-size:13px;opacity:.8',onclick:function(){(x.entry.out?openCashOut:openCashIn)(t,{entry:x.entry})}},h('span',{text:[x.info,cashDate(x.entry.date),x.entry.note,x.entry.by].filter(Boolean).join(' · ')}),h('span',{style:'white-space:nowrap',text:x.cur+cashNum(x.amt)+' ✎'})))})});
+  return w}
+ function draw(){if(!document.body.contains(modal)&&box.childNodes.length){CS.redraw=null;return}var sc=modal.scrollTop,sf=box.scrollTop;box.textContent='';
+  var list=cashAll().filter(function(x){return x.tour===t.id}),ins=list.filter(function(x){return !x.out}),outs=list.filter(function(x){return x.out});
+  var status=cashPending()?h('p',{class:'note',style:'margin:0;font-weight:600;color:'+R,text:'Waiting to save '+cashPending()+' change(s). They stay on this phone until the internet is back.'}):(!CS.at?h('p',{class:'note',style:'margin:0',text:CS.busy?'Loading…':'Not updated yet. Check your connection.'}):'');
+  box.append(h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'Cashier'}),h('button',{class:'btn sm',type:'button',onclick:function(){CS.redraw=null;modal.remove()}},'Close')),
+   h('p',{class:'note',style:'margin:0',text:tn(t)}),
+   status,
+   h('div',{style:'display:flex;gap:10px'},btn('+ Cash In',G,function(){openCashIn(t)}),btn('− Cash Out',R,function(){openCashOut(t)})),
+   h('div',{style:'display:flex;gap:10px'},card('in','Total collected',cashText(ins,'£'),G,'#e8f6ec'),card('out','Total spent',cashText(outs,'£'),R,'#fdecea')),
+   balance(list));
+  function inRow(x){return {seva:x.seva,cur:x.cur,amt:x.amt,info:x.name,entry:x}}
+  if(on.in){box.append(h('b',{style:'color:'+G,text:'Cash In · by mandir'}));var ps=cashPlaces(t);ins.forEach(function(x){if(ps.indexOf(x.mandir)<0)ps.push(x.mandir)});ps.forEach(function(p){box.append(group(p,ins.filter(function(x){return x.mandir===p}).map(inRow),G,'i:'+p))})}
+  if(on.out){box.append(h('b',{style:'color:'+R,text:'Cash Out · by mandir'}));var whole=outs.filter(function(x){return !x.places.length});box.append(group('Whole tour',whole.map(inRow),R,'o:*'));
+   var pl=cashPlaces(t);outs.forEach(function(x){x.places.forEach(function(p){if(pl.indexOf(p)<0)pl.push(p)})});
+   pl.forEach(function(p){var rows=[];outs.forEach(function(x){var i=x.places.indexOf(p);if(i>-1)rows.push({seva:x.seva,cur:x.cur,amt:cashSplit(x.amt,x.places.length)[i],info:x.places.length>1?'Shared, '+x.cur+cashNum(x.amt)+' total':'',entry:x})});if(rows.length)box.append(group(p,rows,R,'o:'+p))})}
+  modal.scrollTop=sc;box.scrollTop=sf}
+ draw();modal.append(box);document.body.append(modal);backable(modal);CS.redraw=draw;cashSync();draw()}
+
+// --- Asking for seva after an event has finished ---
+function cashAsk(p){return p.type==='car'?'Leaving '+p.mandir+'. Add Dhoti seva?':(p.type==='parayan'?'Parayan completed':p.label+' finished')+(p.mandir?' at '+p.mandir:'')+' · '+cashDate(p.date)}
+function cashEnd(e,date){var s=e.start||'',en=e.end||'',d=date,time=en;
+ if(!time){if(s){var m=toMin(s)+90;if(m>=1440){m-=1440;d=addDays(d,1)}time=('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}else time=e.type==='car'?'12:00':'21:00'}
+ else if(s&&toMin(en)<=toMin(s))d=addDays(d,1);
+ var tz=evTz(e),dv=devTz();if(tz&&dv&&tz!==dv){try{var c=fromUtc(toUtc(d,time,tz),dv);d=c.date;time=c.time}catch(x){}}
+ var q=parse(d),mm=toMin(time);return new Date(q.getFullYear(),q.getMonth(),q.getDate(),Math.floor(mm/60),mm%60).getTime()}
+function cashDue(){var now=Date.now(),td=today(),from=addDays(td,-14);if(from<CASH_FROM)from=CASH_FROM;var cand=[];
+ state.events.forEach(function(e){if(!(e.type in CASH_SEVA))return;if(e.type==='lunch'&&e.endDate&&e.endDate!==e.date){for(var d=e.date>from?e.date:from;d<=e.endDate&&d<=td;d=addDays(d,1))cand.push([e,d])}else cand.push([e,e.endDate||e.date])});
+ visT().forEach(function(t){(t.stays||[]).forEach(function(s){if(s.start<from||s.start>td)return;if(state.events.some(function(e){return e.type==='car'&&(e.auto===s.id+':shift'||(e.date===s.start&&(!e.tour||e.tour===t.id)&&cashShift(e)))}))return;cand.push([{id:'shift-'+s.start,type:'car',date:s.start,tour:t.id,virtual:true},s.start])})});
+ var have={};cashAll().forEach(function(x){if(x.key)have[x.tour+'|'+x.key]=1});cashSkipped().forEach(function(k){have[k]=1});
+ var out=[];cand.forEach(function(c){var e=c[0],d=c[1];if(d<from||d>td)return;var p=cashPre(e,d);if(!p)return;var k=p.t.id+'|'+p.key;if(have[k]||CS.later[k])return;var end=cashEnd(e,d);if(end>now)return;have[k]=1;out.push({p:p,end:end})});
+ return out.sort(function(a,b){return a.end-b.end}).map(function(x){return x.p})}
+function openCashDue(){var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Add seva'}),box=h('div',{class:'form'});
+ function draw(){var l=cashDue();box.textContent='';if(!l.length){modal.remove();return}
+  box.append(h('h2',{style:'margin:0;color:'+CASH_G,text:'Add seva?'}),h('p',{class:'note',style:'margin:0',text:l.length+' finished program(s)'}));
+  l.forEach(function(p){box.append(h('div',{style:'border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)'},h('div',{style:'font-weight:600;margin-bottom:8px',text:cashAsk(p)}),h('div',{class:'row'},h('button',{class:'btn',type:'button',style:'color:#fff;background:'+CASH_G,onclick:function(){modal.remove();openCashIn(p.t,{pre:p,ask:true})}},'Add amount'),h('button',{class:'btn',type:'button',onclick:function(){cashDo('cash_skip',{p_tour:p.t.id,p_key:p.key});draw()}},'No seva'))))});
+  box.append(h('button',{class:'btn',type:'button',onclick:function(){cashDue().forEach(function(p){CS.later[p.t.id+'|'+p.key]=1});modal.remove()}},'Later'))}
+ modal.append(box);document.body.append(modal);backable(modal);draw()}
+function cashBusyScreen(){var a=document.activeElement;return !!document.querySelector('.modal,.drawer')||!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
+// Always fetch the newest list first, so a seva another editor already entered is not asked again.
+function cashTick(){if(!ui.authed||!ui.canEdit||document.visibilityState!=='visible')return;cashInit();
+ if(cashPending())cashSync();if(cashBusyScreen()||!cashDue().length)return;
+ cashSync().then(function(ok){if(!ok||cashBusyScreen())return;var l=cashDue();if(!l.length)return;if(l.length===1)openCashIn(l[0].t,{pre:l[0],ask:true});else openCashDue()})}
+setTimeout(cashTick,5000);setInterval(cashTick,30000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(cashTick,1500)});window.addEventListener('online',function(){cashSync()});
 function canEditTour(t){return !scoped()||ui.editTours.indexOf(t.id)>-1}
 // Per event: an editor of a tour can change only that tour's events, even on days another tour also covers.
 function canEditEv(e){if(!scoped())return true;var o=ownerTour(e);return canEditDate(e.date)&&(!o||ui.editTours.indexOf(o)>-1)}
@@ -910,7 +1062,7 @@ function nowPct(e){var n=new Date(),nm=n.getHours()*60+n.getMinutes()+n.getSecon
 var STK={pothiyatra:'aarti-sticker.webp',katha:'katha-sticker.webp',vastu:'vastu-sticker.webp',padramani:'padramani-sticker.webp',pravachan:'pravachan-sticker.webp'},SHK={vastu:'vastu-tile.webp',lunch:'vastu-tile.webp',outing:'outing-tile.webp',car:'shift-bg.webp',sabha:'utsav-tile.webp',rasotsav:'ras-tile.webp',katha:'katha-bg.webp',padramani:'padramani-tile.webp',pravachan:'pravachan-tile.webp',flight:'flight-tile.webp',parayan:'parayan-tile.webp',pothiyatra:'aarti-bg.webp',other:'place-bg.webp'},THM={sabha:'utsav-bg.webp',rasotsav:'utsav-bg.webp',katha:'utsav-bg.webp',parayan:'hero-bg.webp',pravachan:'hero-bg.webp',pothiyatra:'hero-bg.webp',car:'hero-bg.webp',flight:'hero-bg.webp',padramani:'theme-marigold.webp',vastu:'theme-marigold.webp',lunch:'theme-marigold.webp',outing:'theme-marigold.webp',other:'theme-marigold.webp'};
 function showTitle(e){var t=evTitle(e).trim();if(!t)return false;var n=function(x){return String(x).toLowerCase().replace(/[^a-z0-9઀-૿]/g,'')},k=n(t);
  return k!==n(evTypeLabel(e))&&k!==n(typeLabel(e.type))&&k!==n(TYPES[e.type]||'')&&k!==n(e.type)&&k!==n(TG[e.type]||'')}
-function evCard(e,isNow,isNext){
+function evCard0(e,isNow,isNext){
  var tl=timeLabel(e),kv=[];
  function add(k,v){if(v)kv.push(h('dt',{text:T(k)}),h('dd',{text:v}))}
  var pin=null;
@@ -1121,7 +1273,7 @@ function planView(){
    h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){ui.tourOpen='';render()}},'‹ '+T('Tours')),h('b',{text:tn(cur)})),
    (ui.canEdit&&canEditTour(cur))?h('button',{class:'btn sm',type:'button',onclick:function(){openTour(cur)}},'Edit tour'):null));
   w.append(h('p',{class:'note',style:'margin:0',text:fmt(cur.start,{day:'numeric',month:'short',year:'numeric'})+' – '+fmt(cur.end,{day:'numeric',month:'short',year:'numeric'})}));
-  if(ui.canEdit&&canEditTour(cur))w.append(h('button',{class:'btn pri',type:'button',style:'align-self:flex-start',onclick:function(){openStay(cur,null)}},'+ Add mandir'));
+  if(ui.canEdit&&canEditTour(cur))w.append(h('div',{class:'row',style:'justify-content:space-between;align-items:center;flex-wrap:nowrap'},h('button',{class:'btn pri',type:'button',onclick:function(){openStay(cur,null)}},'+ Add mandir'),h('button',{class:'btn pri',type:'button',onclick:function(){openCashier(cur)}},'💰 Cashier')));
   w.append(planDetail(cur));
   if(!cur.stays.length)w.append(h('div',{class:'empty',text:ui.canEdit?'No mandirs yet. Use Add mandir.':'No mandirs added yet.'}));
   return w}
@@ -1603,8 +1755,8 @@ function signOut(){
    return rpc('delete_push_sub',{p_passcode:pass,p_endpoint:ep}).catch(function(){}).then(function(){return sub.unsubscribe()})
   }).catch(function(){}):Promise.resolve();
  Promise.race([stopPush,new Promise(function(r){setTimeout(r,4000)})]).then(function(){
-  setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}
-  state={tripStart:state.tripStart,tripEnd:state.tripEnd,stays:[],events:[],saints:[]};
+  setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink');localStorage.removeItem('cashCache')}catch(x){}
+  CS.pass='';CS.srv=[];CS.skips=[];state={tripStart:state.tripStart,tripEnd:state.tripEnd,stays:[],events:[],saints:[]};
   clearDraft();picCache={};ME='mm';ui.authed=false;ui.canEdit=false;ui.editTours=null;ui.offline=false;ui.role='';ui.admin=false;ui.gname='';ui.rem='';ui.remMsg='';ui.sideOpen=false;ui.dirty=0;ui.msg='';ui.gateMsg='';
   render()})}
 function render(){
