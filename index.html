@@ -799,7 +799,7 @@ function cashAll(){cashInit();var l=CS.srv.slice();cashQueue().forEach(function(
 function cashSkipped(){cashInit();return CS.skips.concat(cashQueue().filter(function(o){return o.pass===CS.pass&&o.fn==='cash_skip'}).map(function(o){return o.body.p_tour+'|'+o.body.p_key}))}
 function cashPending(){return cashQueue().filter(function(o){return o.pass===getPass()}).length}
 // Send waiting changes one by one, then fetch the latest list. Nothing is dropped when the network is down.
-function cashViewList(){try{var c=JSON.parse(localStorage.getItem('tourCache')||'null');return c&&c.pass===getPass()&&c.res&&Array.isArray(c.res.cash_view)?c.res.cash_view:[]}catch(x){return[]}}
+function cashViewList(){if(ui.viewAs)return ui.viewAs.cash||[];try{var c=JSON.parse(localStorage.getItem('tourCache')||'null');return c&&c.pass===getPass()&&c.res&&Array.isArray(c.res.cash_view)?c.res.cash_view:[]}catch(x){return[]}}
 function cashSync(){cashInit();if(CS.busy)return CS.busy;if(!ui.authed||!(ui.canEdit||cashViewList().length))return Promise.resolve(false);var pass=CS.pass;
  function flush(){var q=cashQueue(),i=q.findIndex(function(o){return o.pass===pass});if(i<0)return Promise.resolve();var o=q[i],body={p_passcode:pass};for(var k in o.body)body[k]=o.body[k];
   function done(){var n=cashQueue(),j=n.findIndex(function(x){return x.qid===o.qid});if(j>-1)n.splice(j,1);cashStore('cashOutbox',n)}
@@ -1569,8 +1569,8 @@ var theme='';try{theme=localStorage.getItem('theme')||''}catch(x){}
 if(theme!=='dark')theme='light';
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme);var cs=document.querySelector('meta[name=color-scheme]');if(!cs){cs=document.createElement('meta');cs.name='color-scheme';document.head.appendChild(cs)}cs.content=theme==='dark'?'dark':'only light';var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',theme==='dark'?'#16100b':'#a94712')}
 applyTheme();
-function themeBtn(){return h('button',{class:'thm',type:'button','aria-label':theme==='dark'?'Switch to light mode':'Switch to dark mode',title:theme==='dark'?'Light mode':'Dark mode',onclick:function(){theme=theme==='dark'?'light':'dark';try{localStorage.setItem('theme',theme)}catch(x){}applyTheme();render()}},theme==='dark'?'☀️':'🌙')}
-function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(x){}render();pushLang()}
+function themeBtn(){return h('button',{class:'thm',type:'button','aria-label':theme==='dark'?'Switch to light mode':'Switch to dark mode',title:theme==='dark'?'Light mode':'Dark mode',onclick:function(){var nt=theme==='dark'?'light':'dark';if(ui.viewAs){vaSave({theme:nt});return}theme=nt;try{localStorage.setItem('theme',theme)}catch(x){}applyTheme();render();ssPush()}},theme==='dark'?'☀️':'🌙')}
+function setLang(l){if(ui.viewAs){vaSave({lang:l});return}lang=l;try{localStorage.setItem('lang',l)}catch(x){}render();pushLang();ssPush()}
 var wxCache={};
 var wxPos=null,wxBusy=false,wxTried=false,wxErr='',wxNames={};
 try{wxPos=JSON.parse(localStorage.getItem('wxPos')||'null')}catch(x){}
@@ -1663,11 +1663,11 @@ function remOn(){
   if(p!=='granted'){ui.remMsg=p==='denied'?'Notifications are blocked. Allow them in the browser settings for this site.':'';return remRefresh()}
   return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)})})})
   .then(function(sub){var tz1=devTz();return rpc('save_push_sub',{p_passcode:getPass(),p_sub:sub.toJSON(),p_tz:tz1}).then(function(){ui.sentTz=tz1})}).then(function(){ui.remMsg='Reminders are on.';return remRefresh()})
- }).catch(function(){ui.remMsg='Could not turn on reminders. Check your connection and try again.';return remRefresh()}).then(render)}
+ }).catch(function(){ui.remMsg='Could not turn on reminders. Check your connection and try again.';return remRefresh()}).then(function(){render();ssPush()})}
 function remOff(){
  navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription()}).then(function(sub){
   if(!sub)return;var ep=sub.endpoint;return sub.unsubscribe().then(function(){return rpc('delete_push_sub',{p_passcode:getPass(),p_endpoint:ep}).catch(function(){})})
- }).then(function(){ui.remMsg='Reminders are off.';return remRefresh()}).then(render)}
+ }).then(function(){ui.remMsg='Reminders are off.';return remRefresh()}).then(function(){render();ssPush()})}
 var BELL='<svg viewBox="-7 0 38 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="vib" stroke-width="1.8"><path d="M1 7Q-1 11 1 15"/><path d="M-3 4Q-7 11 -3 18"/><path d="M23 7Q25 11 23 15"/><path d="M27 4Q31 11 27 18"/></g><g class="bb"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></g></svg>';
 function bellBtn(cls,label,fn){var lp=false,tm=null,b=h('button',{class:'bell '+cls,type:'button','aria-label':label,title:label,onclick:function(ev){if(lp){lp=false;ev.preventDefault();return}fn(ev)}});b.innerHTML=BELL;
  // Hold the bell for 3 seconds to open the voice tune (play, download, and for admin: upload).
@@ -1697,6 +1697,7 @@ function openVoice(){
  rpc('get_tour_pic',{p_passcode:getPass(),p_id:'voice_tune'}).then(function(d){data=d||'';draw()}).catch(function(){data='';draw()})}
 function remEl(){
  var box=h('div',{class:'rem'});
+ if(ui.viewAs){if(ui.authed)box.append(bellBtn(ui.viewAs.row.bell===true||(ui.viewAs.row.bell==null&&ui.viewAs.row.rem_state==='on')?'on':'','Notifications',openNotif));return box}
  if(isApp()){if(ui.authed)box.append(bellBtn('','Notifications',openNotif));return box}
  if(!REMINDERS_READY||!ui.authed||ui.offline)return box;
  var ASK='Remind me 5 minutes before events';
@@ -1751,13 +1752,14 @@ function sideDrawer(){
   tourPicker(),
   h('b',{text:lang==='gu'?'સંતો':'Saints'}),
   h('p',{class:'note',style:'margin:0 0 4px',text:lang==='gu'?'જેમના કાર્યક્રમ જોવા હોય તેમને ટેપ કરો':'Tap to highlight the saints you want to follow.'}),
+  (ui.admin&&!ui.viewAs)?h('button',{class:'btn'+(ui.vaPick?' pri':''),type:'button','aria-pressed':ui.vaPick?'true':'false',style:'width:100%;margin:2px 0 6px',onclick:function(){ui.vaPick=!ui.vaPick;render()}},ui.vaPick?'👁 Tap a saint to see the app as he sees it (tap here to cancel)':'👁 View the app as a saint'):null,
   h('button',{class:'chip'+(ui.sel.length?'':' hl'),type:'button','aria-pressed':ui.sel.length?'false':'true',onclick:clear},h('span',{class:'av all',text:lang==='gu'?'બધા':'All'}),T('Everyone'),h('span',{class:'ct',text:dg(day.length)})),
-  saintGroups(cnt,toggle),
+  saintGroups(cnt,(ui.admin&&!ui.viewAs&&ui.vaPick)?function(id){return function(){enterViewAs(id)}}:toggle),
   h('p',{class:'note',style:'margin:6px 0 0',text:ui.sel.length?(lang==='gu'?'આ દિવસે '+dg(shown)+' કાર્યક્રમ બતાવ્યા ('+dg(day.length)+' માંથી)':'Showing '+shown+' of '+day.length+' events on this day'):(lang==='gu'?'આ દિવસે '+dg(day.length)+' કાર્યક્રમ':day.length+' events on this day')}),
   appVerEl(),
   h('div',{class:'dfoot'},
    h('span',{class:'faint',text:(lang==='gu'?(ui.role==='editor'?'સંપાદક તરીકે સાઇન ઇન':'વાચક તરીકે સાઇન ઇન'):('Signed in as '+(ui.gname?ui.gname+' (':'')+(ui.admin?'admin':ui.role==='editor'?'editor':'reader')+(ui.gname?')':'')))+(ui.offline?(lang==='gu'?' · ઑફલાઇન':' · offline'):'')}),
-   h('button',{class:'btn sm signout',type:'button',onclick:signOut},lang==='gu'?'સાઇન આઉટ':'Sign out')));
+   ui.viewAs?h('button',{class:'btn sm signout',type:'button',onclick:exitViewAs},'Exit view'):h('button',{class:'btn sm signout',type:'button',onclick:signOut},lang==='gu'?'સાઇન આઉટ':'Sign out')));
  wrap.append(back,dr);
  if(fresh)setTimeout(function(){try{close.focus()}catch(x){}},0);
  return wrap}
@@ -1774,7 +1776,7 @@ function signOut(){
  Promise.race([stopPush,new Promise(function(r){setTimeout(r,4000)})]).then(function(){
   setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink');localStorage.removeItem('cashCache')}catch(x){}
   CS.pass='';CS.srv=[];CS.skips=[];state={tripStart:state.tripStart,tripEnd:state.tripEnd,stays:[],events:[],saints:[]};
-  clearDraft();picCache={};ME='mm';ui.authed=false;ui.canEdit=false;ui.editTours=null;ui.offline=false;ui.role='';ui.admin=false;ui.gname='';ui.rem='';ui.remMsg='';ui.sideOpen=false;ui.dirty=0;ui.msg='';ui.gateMsg='';
+  clearDraft();picCache={};ME='mm';ui.viewAs=null;SS.saint='';SS.rev=0;SS.dirty=false;ui.authed=false;ui.canEdit=false;ui.editTours=null;ui.offline=false;ui.role='';ui.admin=false;ui.gname='';ui.rem='';ui.remMsg='';ui.sideOpen=false;ui.dirty=0;ui.msg='';ui.gateMsg='';
   render()})}
 function render(){
  var root=$('#root');root.textContent='';
@@ -2363,8 +2365,8 @@ function openPeople(){
 // Notifications page (shown in the Android app): every saint sets notification/sound per type; admin also sets the alerts and spoken text.
 var NTYPES=[['parayan','Parayan','#C62828'],['katha','Katha','#A21C5B'],['pothiyatra','Aarti Niyam','#D4A017'],['padramani','Padramani','#E8780E'],['vastu','Vastu','#FFDC3C'],['sabha','Utsav','#E8589A'],['rasotsav','Rasotsav','#C0392B'],['pravachan','Pravachan','#7A5AF8'],['lunch','Meal','#8C8C8C'],['rest','Rest','#8C8C8C'],['outing','Outing','#2F8F6B'],['flight','Flight','#2BA3DF'],['car','Mandir shift','#3F67D6'],['other','Other','#2F6F6B']];
 function isApp(){return !!window.TourBridge}
-function nPrefs(){var p={};try{p=JSON.parse(localStorage.getItem('notifPrefs')||'{}')||{}}catch(x){}return p}
-function nSavePrefs(p){try{localStorage.setItem('notifPrefs',JSON.stringify(p))}catch(x){}try{window.TourBridge&&TourBridge.setPrefs(JSON.stringify(p))}catch(x){}}
+function nPrefs(){if(ui.viewAs)return JSON.parse(JSON.stringify(ui.viewAs.row.notif||{}));var p={};try{p=JSON.parse(localStorage.getItem('notifPrefs')||'{}')||{}}catch(x){}return p}
+function nSavePrefs(p){if(ui.viewAs){vaSave({notif:p});return}try{localStorage.setItem('notifPrefs',JSON.stringify(p))}catch(x){}try{window.TourBridge&&TourBridge.setPrefs(JSON.stringify(p))}catch(x){}ssPush()}
 function nSample(t){return String(t||'').replace(/\{title\}/g,'Rampar').replace(/\{place\}/g,'Ramparvekra').replace(/\{time\}/g,'7:40 AM').replace(/\{yajman\}/g,'Laji devji kerai').replace(/\{type\}/g,'Vastu')}
 function nSpeak(t){t=nSample(t).trim();if(!t)return;try{if(window.TourBridge&&TourBridge.speak){TourBridge.speak(t);return}}catch(x){}try{var u=new SpeechSynthesisUtterance(t);u.lang=/[઀-૿]/.test(t)?'gu-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(x){}}
 function openNotif(){
@@ -2400,7 +2402,8 @@ function openNotif(){
     sw(p.n,false,function(){setPf(t,'n',!p.n)},x[1]+' notification'),sw(p.n&&p.s,!p.n,function(){setPf(t,'s',!p.s)},x[1]+' sound'));
    card.append(row);if(ui.admin&&open[t]){card.append(loaded?editor(t):h('p',{class:'note',style:'margin:0;padding:8px 12px',text:failed?'Could not load. Check your connection.':'Loading'}))}});
   body.append(card,h('div',{class:'row'},h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(true)}},'All on'),h('button',{class:'btn',type:'button',style:'flex:1',onclick:function(){allPf(false)}},'All off')),
-   h('p',{class:'note',style:'margin:0',text:'Sound plays the voice message for that alert. Your choices are saved on this phone.'}));
+   ui.viewAs?vaBellRow():null,
+   h('p',{class:'note',style:'margin:0',text:ui.viewAs?'These are his choices. Any change here is sent to his phone and applies within a few seconds. Phone permission itself can only be changed on his phone.':'Sound plays the voice message for that alert. Your choices are saved on this phone.'}));
   if(ui.admin)body.append(h('button',{class:'btn pri',type:'button',style:'width:100%',onclick:save},dirty?'Save alerts':'Save'),msg?h('p',{class:'note',style:'margin:0',text:msg}):null)}
  function save(){if(!loaded){msg='Not loaded yet.';draw();return}msg='Saving';draw();rpc('admin_set_notif',{p_passcode:getPass(),p_cfg:cfg}).then(function(){dirty=false;msg='Saved. Phones pick it up the next time the app syncs.';nSavePrefs(prefs);draw()}).catch(function(e){msg=adminErr(e);draw()})}
  modal.append(h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-bottom:8px'},h('h2',{style:'margin:0',text:'🔔 Notifications'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){if(dirty&&!confirm('Close without saving your changes?'))return;modal.remove()}},'×')),body);
@@ -2431,6 +2434,107 @@ var SBH={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'applicatio
 function getPass(){try{return localStorage.getItem('tourPass')||''}catch(x){return ''}}
 function setPass(v){try{window.TourBridge&&TourBridge.setPass(v||'')}catch(x){}try{if(v)localStorage.setItem('tourPass',v);else localStorage.removeItem('tourPass')}catch(x){}}
 function rpc(name,body){return fetch(SB_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:SBH,body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return null}).then(function(j){if(!r.ok)throw (j||{});return j})})}
+// ===== Saint settings: theme, language and notification choices are kept per saint on the server =====
+// A saint's phone saves its changes there and picks up changes the admin makes. The admin can open the app "as" a saint.
+var SS={saint:'',rev:0,busy:false,applying:false,dirty:false,tm:null};
+function ssRevLoad(s){try{var j=JSON.parse(localStorage.getItem('setRev')||'null');SS.rev=j&&j.s===s?(j.r||0):0}catch(x){SS.rev=0}}
+function ssRevSave(){try{localStorage.setItem('setRev',JSON.stringify({s:SS.saint,r:SS.rev}))}catch(x){}}
+function ssNotifSame(a,b){a=a||{};b=b||{};var k={};Object.keys(a).concat(Object.keys(b)).forEach(function(t){k[t]=1});return Object.keys(k).every(function(t){var x=a[t]||{},y=b[t]||{};return (x.n!==false)===(y.n!==false)&&(x.s!==false)===(y.s!==false)})}
+function ssNow(){
+ var p=getPass();if(!p||!SS.saint||ui.viewAs||ui.offline)return Promise.resolve();
+ var bell=ui.rem==='on'?true:ui.rem==='off'?false:null;
+ return rpc('save_my_settings',{p_passcode:p,p_theme:theme||null,p_lang:lang,p_notif:nPrefs(),p_bell:bell,p_rem:ui.rem||null}).then(function(r){if(r){SS.rev=r;ssRevSave()}}).catch(function(){})}
+function ssPush(){
+ if(SS.applying||ui.viewAs||!ui.authed||ui.admin&&!SS.saint)return;
+ if(!SS.saint){SS.dirty=true;return}
+ clearTimeout(SS.tm);SS.tm=setTimeout(ssNow,600)}
+function ssApply(row){
+ if(document.querySelector('.modal')||ui.dirty>0)return false;
+ SS.applying=true;var ch=false;
+ try{
+  if(row.theme&&row.theme!==theme){theme=row.theme;try{localStorage.setItem('theme',theme)}catch(x){}applyTheme();ch=true}
+  if(row.lang&&row.lang!==lang){lang=row.lang;try{localStorage.setItem('lang',lang)}catch(x){}ch=true}
+  var n=row.notif||{};if(Object.keys(n).length&&!ssNotifSame(n,nPrefs())){nSavePrefs(n);ch=true}
+  if(row.bell===true&&ui.rem==='off'&&remSupported()&&Notification.permission==='granted')remOn();
+  else if(row.bell===false&&ui.rem==='on')remOff();
+  SS.rev=row.rev;ssRevSave();
+  if(ch){render();pushLang()}
+ }finally{SS.applying=false}
+ return true}
+function ssPull(){
+ if(!ui.authed||ui.offline||ui.viewAs||SS.busy)return;
+ var p=getPass();if(!p)return;SS.busy=true;
+ rpc('get_my_settings',{p_passcode:p}).then(function(r){
+  if(!r||!r.saint_id){SS.saint='';return}
+  if(SS.saint!==r.saint_id){SS.saint=r.saint_id;ssRevLoad(SS.saint)}
+  if(!r.row||SS.dirty){SS.dirty=false;return ssNow()}
+  if(r.row.rev!==SS.rev)ssApply(r.row);
+  if(ui.rem&&ui.rem!==r.row.rem_state)return rpc('report_my_rem',{p_passcode:p,p_rem:ui.rem}).catch(function(){})
+ }).catch(function(){}).then(function(){SS.busy=false})}
+
+// View as a saint (admin only): the app opens with his role, tours, theme, language and bell. Changes go to his phone.
+var VA_KEYS=['saintSel','tourSel','tourSelSet','theme','lang'];
+function vaRow(r){return Object.assign({theme:'',lang:'en',notif:{},bell:null,rem_state:null,rev:0},r||{})}
+function vaShow(row){var ch=false,nt=row.theme||'',nl=row.lang||'en';if(nt!==theme){theme=nt;ch=true}if(nl!==lang){lang=nl;ch=true}applyTheme();return ch}
+function enterViewAs(sid){
+ var pass=getPass();if(!pass||!ui.admin||ui.viewAs)return;
+ if(ui.dirty>0){alert('Save your changes first, then view the app as a saint.');return}
+ Promise.all([rpc('admin_list_guests',{p_passcode:pass}),rpc('admin_get_saint_settings',{p_passcode:pass,p_saint_id:sid})]).then(function(r){
+  var gs=(r[0]||[]).filter(function(x){return x.saint_id===sid}),g=gs.filter(function(x){return !x.blocked})[0]||gs[0];
+  if(!g){alert('This saint has no link yet. Make his link in People & links first.');return}
+  var snap={role:ui.role,admin:ui.admin,gname:ui.gname,gsaint:ui.gsaint,editTours:ui.editTours,canEdit:ui.canEdit,canAddTours:ui.canAddTours,ME:ME,sel:ui.sel.slice(),tourSel:ui.tourSel,theme:theme,lang:lang,ls:{}};
+  VA_KEYS.forEach(function(k){try{snap.ls[k]=localStorage.getItem(k)}catch(x){snap.ls[k]=null}});
+  var ed=g.role==='editor',row=vaRow(r[1]&&r[1].row);
+  ui.viewAs={sid:sid,name:g.name||'',role:g.role,cash:Array.isArray(g.cash_view)?g.cash_view:[],row:row,push:(r[1]&&r[1].push_active)||0,snap:snap,msg:'',pend:0,pulling:false};
+  ui.role=ed?'editor':'reader';ui.admin=false;ui.gname=g.name||'';ui.gsaint=sid;ME=sid;
+  ui.editTours=ed&&Array.isArray(g.edit_tours)?g.edit_tours:null;
+  ui.canEdit=ed&&(!scoped()||ui.editTours.length>0);
+  ui.canAddTours=ed&&g.can_add_tours!==false;
+  ui.sel=[sid];ui.tourSel=(scoped()&&ui.editTours.length===1)?ui.editTours[0]:'';
+  ui.sideOpen=false;ui.vaPick=false;ui.view='day';
+  vaShow(row);render();try{window.scrollTo(0,0)}catch(x){}
+ }).catch(function(e){alert(adminErr(e))})}
+function exitViewAs(){
+ var v=ui.viewAs;if(!v)return;
+ var dirty=ui.dirty>0;
+ if(dirty&&!confirm('You have unsaved changes made while viewing as '+v.name+'. Leave and discard them?'))return;
+ var s=v.snap;ui.viewAs=null;
+ ui.role=s.role;ui.admin=s.admin;ui.gname=s.gname;ui.gsaint=s.gsaint;ui.editTours=s.editTours;ui.canEdit=s.canEdit;ui.canAddTours=s.canAddTours;ME=s.ME;ui.sel=s.sel;ui.tourSel=s.tourSel;ui.sideOpen=false;
+ theme=s.theme;lang=s.lang;
+ VA_KEYS.forEach(function(k){try{if(s.ls[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,s.ls[k])}catch(x){}});
+ applyTheme();
+ if(dirty){clearDraft();ui.dirty=0;enter(getPass());return}
+ render();pushLang()}
+function vaSave(patch){
+ var v=ui.viewAs;if(!v)return;
+ Object.keys(patch).forEach(function(k){v.row[k]=patch[k]});
+ vaShow(v.row);v.msg='Saving';v.pend++;render();
+ function has(k){return patch[k]!==undefined?patch[k]:null}
+ rpc('admin_set_saint_settings',{p_passcode:getPass(),p_saint_id:v.sid,p_theme:has('theme'),p_lang:has('lang'),p_notif:has('notif'),p_bell:has('bell')})
+  .then(function(r){v.pend--;if(ui.viewAs!==v)return;if(r&&!v.pend)v.row.rev=r;v.msg='Saved to his phone';render()})
+  .catch(function(e){v.pend--;if(ui.viewAs!==v)return;v.msg=adminErr(e);render()})}
+function vaPull(){
+ var v=ui.viewAs;if(!v||v.pend>0||v.pulling)return;v.pulling=true;
+ rpc('admin_get_saint_settings',{p_passcode:getPass(),p_saint_id:v.sid}).then(function(r){
+  if(ui.viewAs!==v||v.pend>0||!r)return;
+  var np=r.push_active||0,nr=r.row,ch=np!==v.push;v.push=np;
+  if(nr&&nr.rev!==v.row.rev){v.row=vaRow(nr);vaShow(v.row);ch=true}
+  else if(nr&&nr.rem_state!==v.row.rem_state){v.row.rem_state=nr.rem_state;ch=true}
+  if(ch)render()
+ }).catch(function(){}).then(function(){v.pulling=false})}
+function vaBanner(){
+ var v=ui.viewAs;if(!v)return null;
+ var rs=v.row.rem_state,bell=rs==='on'?'on':rs==='denied'?'blocked on his phone':rs==='off'?'off':rs==='unsupported'?'not available':'unknown';
+ return h('div',{style:'position:sticky;top:0;z-index:60;background:#3a2410;color:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.25)'},
+  h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700',text:'👁 Viewing as '+v.name+' · '+(v.role==='editor'?'Editor':'Reader')}),
+   h('div',{style:'opacity:.85;font-size:12px',text:(v.msg||'Changes here are sent to his phone')+' · Bell: '+bell+(v.push?' · '+v.push+(v.push===1?' phone gets':' phones get')+' reminders':'')})),
+  h('button',{class:'btn sm',type:'button',style:'flex:none',onclick:exitViewAs},'Exit'))}
+function vaBellRow(){
+ var v=ui.viewAs,on=v.row.bell===true||(v.row.bell==null&&v.row.rem_state==='on'),knob=h('span',{style:'position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;left:'+(on?'21px':'3px')});
+ var t=h('button',{type:'button',role:'switch','aria-checked':on?'true':'false','aria-label':'Reminder bell',style:'all:unset;cursor:pointer;width:44px;height:26px;border-radius:99px;position:relative;flex:none;background:'+(on?'#1e7d3c':'#cdbfa8')},knob);
+ t.onclick=function(){on=!on;t.setAttribute('aria-checked',on?'true':'false');t.style.background=on?'#1e7d3c':'#cdbfa8';knob.style.left=on?'21px':'3px';vaSave({bell:on})};
+ return h('div',{style:'border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:10px'},
+  h('div',{style:'min-width:0'},h('b',{text:'Reminder bell (website or home screen)'}),h('div',{class:'faint',style:'font-size:12px',text:'Turning it on only works if he has already allowed notifications on his phone.'})),t)}
 var picCache={};
 var picDB=null;
 function idb(){if(picDB)return picDB;picDB=new Promise(function(res,rej){try{var r=indexedDB.open('tourPics',1);r.onupgradeneeded=function(){r.result.createObjectStore('p')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej()}}catch(x){rej()}});return picDB}
@@ -2477,12 +2581,12 @@ function syncNow(){
 window.appDl=function(p,mb,perm){var b=document.getElementById('appupd');if(!b)return;var hint=perm?' · allow installs, then come back':'';
  b.textContent=p<0?'Could not download. Tap to try again.':p>=100?(perm?'Downloaded · allow installs, then come back':'Opening installer…'):'Downloading… '+(mb?mb:p+'%')+hint};
 document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;setTimeout(function(){var b=document.getElementById('appupd');if(b&&/^Opening/.test(b.textContent)&&!document.querySelector('.modal'))render()},1500)});
-function pushLang(){try{if(!window.TourBridge||!TourBridge.setLang)return;var ty={},sa={};['parayan','katha','pothiyatra','padramani','vastu','sabha','rasotsav','pravachan','lunch','rest','outing','flight','car','other'].forEach(function(k){ty[k]=typeLabel(k)});(state.saints||[]).forEach(function(x){sa[x.id]=sName(x.id)});var j=JSON.stringify({lang:lang,types:ty,saints:sa});if(j!==pushLang.last){pushLang.last=j;TourBridge.setLang(j)}}catch(x){}}
+function pushLang(){try{if(ui.viewAs||!window.TourBridge||!TourBridge.setLang)return;var ty={},sa={};['parayan','katha','pothiyatra','padramani','vastu','sabha','rasotsav','pravachan','lunch','rest','outing','flight','car','other'].forEach(function(k){ty[k]=typeLabel(k)});(state.saints||[]).forEach(function(x){sa[x.id]=sName(x.id)});var j=JSON.stringify({lang:lang,types:ty,saints:sa});if(j!==pushLang.last){pushLang.last=j;TourBridge.setLang(j)}}catch(x){}}
 window.appBack=function(){if(mstack.length){history.back();return true}return false};
 var liveVer=null,liveBusy=false;
 function liveTick(){
  if(!ui.authed||ui.offline||document.visibilityState!=='visible'||liveBusy||ui.saving)return;
- var pass=getPass();if(!pass)return;liveBusy=true;
+ var pass=getPass();if(!pass)return;ssPull();vaPull();liveBusy=true;
  rpc('get_tour_version',{p_passcode:pass}).then(function(v){
   if(liveVer===null){liveVer=v;return}
   if(v===liveVer)return;
@@ -2509,7 +2613,7 @@ function enter(pass){
  if(!fast){ui.busy=true;render()}
  return Promise.race([rpc('get_tour_state',{p_passcode:pass}),new Promise(function(_,rj){setTimeout(function(){rj({message:'timeout'})},10000)})]).then(function(res){
   if(!res||!res.data||!res.data.events)throw {message:'empty'};
-  setPass(pass);try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}ME=res.saint_id||'mm';state=res.data;normState();autoTour();ui.role=res.role;ui.admin=!!res.admin;ui.canAddTours=!!res.admin||(res.role==='editor'&&res.can_add_tours!==false);ui.gname=res.name||'';ui.gsaint=res.saint_id||'';ME=ui.gsaint||'mm';if(ui.gsaint&&ui.viaLink){ui.sel=[ui.gsaint];saveSel()}ui.viaLink=false;ui.editTours=(res.role==='editor'&&Array.isArray(res.edit_tours))?res.edit_tours:null;ui.canEdit=res.role==='editor'&&(!scoped()||ui.editTours.length>0);if(scoped()&&ui.editTours.length===1&&!ui.tourSel){ui.tourSel=ui.editTours[0];try{localStorage.setItem('tourSel',ui.tourSel)}catch(x){}}ui.base=JSON.stringify(state);ui.offline=false;var dr=ui.canEdit?readDraft(pass):null;if(dr){try{state=mergeState(JSON.parse(dr.base),dr.state,state);normState();ui.dirty=1;ui.pendingSync=true}catch(x){}}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());render();pushLang();loadTithi();remRefresh().then(render);prefetchPics();if(ui.pendingSync){ui.pendingSync=false;ui.fromDraft=true;save()}
+  setPass(pass);try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}ME=res.saint_id||'mm';state=res.data;normState();autoTour();ui.role=res.role;ui.admin=!!res.admin;ui.canAddTours=!!res.admin||(res.role==='editor'&&res.can_add_tours!==false);ui.gname=res.name||'';ui.gsaint=res.saint_id||'';ME=ui.gsaint||'mm';if(ui.gsaint&&ui.viaLink){ui.sel=[ui.gsaint];saveSel()}ui.viaLink=false;ui.editTours=(res.role==='editor'&&Array.isArray(res.edit_tours))?res.edit_tours:null;ui.canEdit=res.role==='editor'&&(!scoped()||ui.editTours.length>0);if(scoped()&&ui.editTours.length===1&&!ui.tourSel){ui.tourSel=ui.editTours[0];try{localStorage.setItem('tourSel',ui.tourSel)}catch(x){}}ui.base=JSON.stringify(state);ui.offline=false;var dr=ui.canEdit?readDraft(pass):null;if(dr){try{state=mergeState(JSON.parse(dr.base),dr.state,state);normState();ui.dirty=1;ui.pendingSync=true}catch(x){}}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());render();pushLang();loadTithi();remRefresh().then(function(){render();ssPull()});prefetchPics();if(ui.pendingSync){ui.pendingSync=false;ui.fromDraft=true;save()}
  }).catch(function(err){
   ui.busy=false;
   if(fast&&!/bad_passcode/.test(JSON.stringify(err||{}))){ui.offline=true;render();return}
@@ -2540,7 +2644,7 @@ function save(){
  var pass=getPass();if(!pass||!ui.canEdit)return;
  ui.saving=true;ui.msg='';render();
  var oldIds=[];try{oldIds=(JSON.parse(ui.base||'{}').tours||[]).map(function(t){return t.id})}catch(x){}
- rpc('save_tour_state',{p_passcode:pass,p_data:state}).then(function(){if(scoped()&&ui.canAddTours)(state.tours||[]).forEach(function(t){if(oldIds.indexOf(t.id)<0&&ui.editTours.indexOf(t.id)<0)ui.editTours=ui.editTours.concat([t.id])});try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:{data:state,role:ui.role,edit_tours:ui.editTours}}));prefetchPics()}catch(x){}clearDraft();ui.base=JSON.stringify(state);ui.dirty=0;ui.saving=false;ui.waiting=false;ui.msg=ui.fromDraft?(lang==='gu'?'ઑફલાઇન ફેરફાર અપડેટ થયા':'Offline changes sent'):'Saved';ui.fromDraft=false;render()}).catch(function(err){
+ rpc('save_tour_state',{p_passcode:pass,p_data:state}).then(function(){if(scoped()&&ui.canAddTours)(state.tours||[]).forEach(function(t){if(oldIds.indexOf(t.id)<0&&ui.editTours.indexOf(t.id)<0)ui.editTours=ui.editTours.concat([t.id])});try{if(!ui.viewAs)localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:{data:state,role:ui.role,edit_tours:ui.editTours}}));prefetchPics()}catch(x){}clearDraft();ui.base=JSON.stringify(state);ui.dirty=0;ui.saving=false;ui.waiting=false;ui.msg=ui.fromDraft?(lang==='gu'?'ઑફલાઇન ફેરફાર અપડેટ થયા':'Offline changes sent'):'Saved';ui.fromDraft=false;render()}).catch(function(err){
   ui.saving=false;ui.fromDraft=false;stashDraft();
   if(/bad_passcode/.test(JSON.stringify(err||{}))){ui.msg='Wrong password.'}
   else if(isNetErr(err)||navigator.onLine===false){ui.waiting=true;ui.msg=lang==='gu'?'ઇન્ટરનેટ નથી. ફેરફાર ફોનમાં સાચવ્યા છે, ઑનલાઇન થતાં અપડેટ થશે.':'No connection. Your changes are kept on this phone and will update when you are online.'}
@@ -2550,7 +2654,7 @@ function fitRails(){[].slice.call(document.querySelectorAll('.ev.t-pravachan .ra
   while(hi-lo>.25){var mid=(lo+hi)/2;r.style.fontSize=mid+'px';if(r.scrollWidth>r.clientWidth+.5)hi=mid;else lo=mid}
   r.style.fontSize=lo+'px'})}
 window.addEventListener('resize',fitRails);
-var _render=render;render=function(){try{document.documentElement.lang=lang==='gu'?'gu':'en'}catch(x){}if(!ui.authed){drawGate();return}_render();if(ui.canEdit&&ui.dirty>0&&!ui.saving)stashDraft();fitRails();requestAnimationFrame(fitRails)};
+var _render=render;render=function(){try{document.documentElement.lang=lang==='gu'?'gu':'en'}catch(x){}if(!ui.authed){drawGate();return}_render();if(ui.viewAs){var _rt=document.getElementById('root');if(_rt)_rt.insertBefore(vaBanner(),_rt.firstChild)}if(ui.canEdit&&ui.dirty>0&&!ui.saving)stashDraft();fitRails();requestAnimationFrame(fitRails)};
 ui.date=calClamp(today());
 (function(){var g='';try{g=(new URLSearchParams(location.search).get('g')||'').trim().toLowerCase()}catch(x){}
  if(g){ui.viaLink=true;setPass(g);try{localStorage.setItem('guestLink',g)}catch(x){}}
