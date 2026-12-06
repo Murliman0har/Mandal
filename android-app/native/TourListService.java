@@ -54,24 +54,27 @@ public class TourListService extends RemoteViewsService {
         String dayTag = e.day > 0 ? TourSync.w(c, "Day") + " " + TourSync.dg(c, String.valueOf(e.day)) : "";
         if (!vn.isEmpty()) line = mine ? TourSync.w(c, "You are " + who) + " \u00b7 " + vn : TourSync.w(c, who) + "   " + vn;
         else if (!e.yajman.isEmpty()) line = TourSync.w(c, "Yajman") + "   " + e.yajman;
-        if (!dayTag.isEmpty()) line = line.isEmpty() ? dayTag : dayTag + " \u00b7 " + line;
         if (line.isEmpty()) rv.setViewVisibility(R.id.iy, View.GONE);
         else { rv.setViewVisibility(R.id.iy, View.VISIBLE); rv.setTextViewText(R.id.iy, line); }
         String tt = TourSync.tithi(c, e.date);
         String dw = TourSync.dayWord(c, e.start);
         String tail = e.now ? TourSync.w(c, "ends in") : TourSync.w(c, "starts in");
-        int room = 44 - tail.length() - tt.length() - (e.now ? 0 : dw.length()) - 9;
-        String pl = e.place;
-        if (pl.length() > Math.max(room, 8)) pl = pl.substring(0, Math.max(room, 8) - 1) + "\u2026";
-        String place = (tt.isEmpty() ? "" : tt + " \u00b7 ") + (pl.isEmpty() ? "" : pl + " \u00b7 ");
+        boolean tint = android.os.Build.VERSION.SDK_INT >= 31;
+        int tagTxt = tint ? 0xFFFFFFFF : col;
+        rv.setViewVisibility(R.id.itags, tt.isEmpty() && dayTag.isEmpty() ? View.GONE : View.VISIBLE);
+        rv.setViewVisibility(R.id.itith, tt.isEmpty() ? View.GONE : View.VISIBLE);
+        rv.setViewVisibility(R.id.iday, dayTag.isEmpty() ? View.GONE : View.VISIBLE);
+        rv.setTextViewText(R.id.itith, tt); rv.setTextViewText(R.id.iday, dayTag);
+        rv.setTextColor(R.id.itith, tagTxt); rv.setTextColor(R.id.iday, tagTxt);
+        if (tint) { rv.setColorStateList(R.id.itith, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(col)); rv.setColorStateList(R.id.iday, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(col)); }
         long target = e.now ? e.end : e.start, left = target - now;
         if (left > 0 && left < 48L * 3600000L) {
-          rv.setTextViewText(R.id.isub, (e.now ? "" : dw + " \u00b7 ") + place + tail);
+          rv.setTextViewText(R.id.isub, (e.now ? "" : dw + " \u00b7 ") + tail);
           rv.setViewVisibility(R.id.ichrono, View.VISIBLE);
           rv.setChronometerCountDown(R.id.ichrono, true);
           rv.setChronometer(R.id.ichrono, SystemClock.elapsedRealtime() + left, null, true);
         } else {
-          rv.setTextViewText(R.id.isub, dw + " \u00b7 " + place + (TourSync.gu(c) ? "" : "in ") + TourSync.inWords(c, left));
+          rv.setTextViewText(R.id.isub, dw + " \u00b7 " + (TourSync.gu(c) ? "" : "in ") + TourSync.inWords(c, left));
           rv.setViewVisibility(R.id.ichrono, View.GONE);
         }
         if (e.now && e.end > e.start) {
