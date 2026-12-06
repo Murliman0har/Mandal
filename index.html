@@ -2179,88 +2179,6 @@ function adminErr(e){var s=JSON.stringify(e||{});
  if(/bad_name/.test(s))return 'Enter a name first.';
  if(/bad_passcode/.test(s))return 'Only the admin password can do this. Sign out and sign in with the admin password.';
  return 'Something went wrong. Check your connection and try again.'}
-function openAdmin(){
- var pass=getPass(),list=[],msg='',loading=true,othersOpen=false,busy=false;
- var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'People and links'});
- var body=h('div',{style:'display:flex;flex-direction:column;gap:12px'});
- var nameIn=h('input',{type:'text',placeholder:'Name, e.g. Nandkishor Dasji',autocomplete:'off',style:'padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)'});
- var roleSel=h('select',{style:'padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)'},h('option',{value:'reader',text:'Reader (view only)'}),h('option',{value:'editor',text:'Editor (can change)'}));
- var codeCk=h('input',{type:'checkbox',checked:true}),addOpen=false;
- function load(soft){if(!soft){loading=true;draw()}return rpc('admin_list_guests',{p_passcode:pass}).then(function(r){list=r||[];loading=false;draw()}).catch(function(e){loading=false;msg=adminErr(e);draw()})}
- function act(name,args){msg='';return rpc(name,args).then(function(){return load(true)}).catch(function(e){msg=adminErr(e);draw()})}
- function mkLink(s,role){return rpc('admin_add_guest',{p_passcode:pass,p_name:s.name,p_slug:slugify(s.name)+(codeCk.checked?'-'+rcode():''),p_role:role||(s.id===ME?'editor':'reader'),p_saint_id:s.id})}
- function makeOne(s){msg='';mkLink(s).then(load).catch(function(e){msg=adminErr(e);draw()})}
- function missing(){return state.saints.filter(function(s){return !list.some(function(g){return g.saint_id===s.id})})}
- function makeAll(){var todo=missing();if(!todo.length){msg='Everyone already has a link.';draw();return}
-  busy=true;msg='';draw();var i=0,fail=0;
-  (function next(){var s=todo[i++];if(!s){busy=false;msg='Made '+(todo.length-fail)+' link'+(todo.length-fail===1?'':'s')+'.'+(fail?' '+fail+' did not work. Tap again to retry.':'');load();return}
-   mkLink(s).catch(function(){fail++}).then(next)})()}
- function addSaint(){var nm=nameIn.value.trim();if(!nm){nameIn.focus();return}
-  var w=nm.split(/\s+/).filter(Boolean),ini=((w[0]||'?').charAt(0)+(w[1]?w[1].charAt(0):(w[0]||'??').charAt(1))).toUpperCase();
-  var s={id:'x_'+slugify(nm).replace(/-/g,'')+Date.now().toString(36).slice(-3),name:nm,role:'Vakta',guest:true,short:ini};
-  state.saints.push(s);ui.dirty++;save();
-  msg='';mkLink(s,roleSel.value).then(function(g){nameIn.value='';addOpen=false;msg='Added '+nm+'. Link: '+guestBase()+g.slug;load()}).catch(function(e){msg='Saint added, but the link failed: '+adminErr(e);load()})}
- function scopeBox(g){
-  var allT=(state.tours||[]).slice().sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0}),tours=allT.filter(function(t){return tourStatus(t)!=='finished'}),cur=Array.isArray(g.edit_tours)?g.edit_tours:null;
-  // Change on screen at once, save quietly in the background (no jump to the top).
-  function setT(v){g.edit_tours=v;draw();msg='';rpc('admin_set_guest_tours',{p_passcode:pass,p_id:g.id,p_tours:v}).catch(function(e){msg=adminErr(e);load(true)})}
-  if(!tours.length)return null;
-  var all=h('input',{type:'checkbox'});all.checked=cur===null;all.addEventListener('change',function(){setT(all.checked?null:tours.map(function(t){return t.id}))});
-  var box=h('div',{style:'display:flex;flex-direction:column;gap:4px;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px'},
-   h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:700'},all,'Can edit everything'),
-   (function(){var c=h('input',{type:'checkbox'});c.checked=!!g.can_add_tours;c.addEventListener('change',function(){g.can_add_tours=c.checked;msg='';rpc('admin_set_guest_add_tours',{p_passcode:pass,p_id:g.id,p_allow:c.checked}).catch(function(e){msg=adminErr(e);load(true)})});return h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:700'},c,'Can add new tours')})());
-  if(cur!==null){box.append(h('div',{class:'faint',text:'Can edit only these tours (they can view the rest):'}));
-   tours.forEach(function(t){var c=h('input',{type:'checkbox'});c.checked=cur.indexOf(t.id)>-1;c.addEventListener('change',function(){var n=tours.map(function(x){return x.id}).filter(function(id){return id===t.id?c.checked:cur.indexOf(id)>-1});setT(n)});box.append(h('label',{style:'display:flex;gap:8px;align-items:center'},c,t.name))});
-   if(!cur.length)box.append(h('div',{class:'faint',style:'color:var(--danger,#b3261e)',text:'No tours ticked: this person can only view.'}))}
-  return box}
- function row(g,s){
-  var link=guestBase()+g.slug;
-  var cp=h('button',{class:'btn sm',type:'button'},'Copy link');cp.addEventListener('click',function(){copyText(link,cp)});
-  var rs=h('select',{'aria-label':'Role for '+g.name,style:'padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)',onchange:function(){act('admin_update_guest',{p_passcode:pass,p_id:g.id,p_blocked:null,p_role:rs.value})}},h('option',{value:'reader',text:'Reader'}),h('option',{value:'editor',text:'Editor'}));rs.value=g.role;
-  return h('div',{style:'border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px'+(g.blocked?';opacity:.65':'')},
-   h('div',{class:'row',style:'flex-wrap:nowrap'},s?av(s.id):null,h('span',{style:'font-weight:700',text:(s?s.name:g.name)+(g.blocked?'  (blocked)':'')}),s&&s.id===ME?meBadge():null),
-   h('div',{class:'faint',style:'word-break:break-all',text:link}),
-   h('div',{class:'faint',text:seenTxt(g.last_seen)+' · '+g.visits+(g.visits===1?' visit':' visits')}),
-   g.role==='editor'?scopeBox(g):null,
-   h('div',{class:'row'},cp,rs,s?h('button',{class:'btn sm',type:'button',onclick:function(){openSaintEdit(s,load)}},'Edit name & photo'):null,
-    h('button',{class:'btn sm',type:'button',onclick:function(){act('admin_update_guest',{p_passcode:pass,p_id:g.id,p_blocked:!g.blocked,p_role:null})}},g.blocked?'Unblock':'Block'),
-    h('button',{class:'btn sm danger',type:'button',onclick:function(){if(confirm('Remove the link for '+g.name+'? It will stop working.'))act('admin_delete_guest',{p_passcode:pass,p_id:g.id})}},'Delete link')))}
- function nolink(s){
-  return h('div',{style:'border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px'},
-   h('div',{class:'row',style:'flex-wrap:nowrap'},av(s.id),h('span',{style:'font-weight:700',text:s.name}),s.id===ME?meBadge():null),
-   h('div',{class:'faint',text:'No link yet'}),
-   h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){makeOne(s)}},'Make link'),h('button',{class:'btn sm',type:'button',onclick:function(){openSaintEdit(s,load)}},'Edit name & photo')))}
- function put(){[].slice.call(arguments).forEach(function(c){if(Array.isArray(c))c.forEach(function(x){if(x)body.append(x)});else if(c)body.append(c)})}
- function draw(){var sc=modal.scrollTop,sc2=body.parentNode?body.parentNode.scrollTop:0;body.textContent='';requestAnimationFrame(function(){modal.scrollTop=sc;if(body.parentNode)body.parentNode.scrollTop=sc2});drawIn()}
- function drawIn(){
-  var byS={};list.forEach(function(g){if(g.saint_id)byS[g.saint_id]=g});
-  var tourIds={};(state.tours||[]).forEach(function(t){(t.saints||[]).forEach(function(i){tourIds[i]=1})});
-  var all0=orderedSaints(),rk=function(s){if(s.id===ME)return 0;var g=byS[s.id];if(!g)return 4;if(g.blocked)return 3;return g.role==='editor'?1:2},all=all0.map(function(s,i){return {s:s,i:i}}).sort(function(a,b){return rk(a.s)-rk(b.s)||a.i-b.i}).map(function(x){return x.s});
-  // Me first, then editors, then readers (blocked after them), then saints without a link.
-  var main=all.filter(function(s){return s.id===ME||tourIds[s.id]}),rest=all.filter(function(s){return main.indexOf(s)<0});
-  var orphans=list.filter(function(g){return !g.saint_id||!all.some(function(s){return s.id===g.saint_id})});
-  function srow(s){return byS[s.id]?row(byS[s.id],s):nolink(s)}
-  var nMissing=loading?0:missing().length;
-  put(
-   addOpen?h('div',{style:'display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px'},
-    h('div',{class:'f'},h('label',{text:'Add a new saint'}),nameIn),
-    h('div',{class:'f'},h('label',{text:'Access'}),roleSel),
-    h('label',{style:'display:flex;gap:8px;align-items:center;font-size:13px'},codeCk,'Add a short random code to links (harder to guess)'),
-    h('div',{class:'row'},h('button',{class:'btn pri',type:'button',onclick:addSaint},'Add saint and make link'),h('button',{class:'btn',type:'button',onclick:function(){addOpen=false;draw()}},T('Cancel')))):
-    h('button',{class:'btn pri',type:'button',style:'align-self:flex-start',onclick:function(){addOpen=true;draw();setTimeout(function(){nameIn.focus()},50)}},'+ Add saint'),
-   nMissing?h('button',{class:'btn',type:'button',disabled:busy,onclick:makeAll},busy?'Making links':'Make links for everyone without one ('+nMissing+')'):null,
-   msg?h('p',{class:'note',style:'margin:0;word-break:break-all',text:msg}):null,
-   loading?h('p',{class:'note',text:'Loading'}):[].concat(
-    main.map(srow),
-    rest.length?[h('button',{class:'btn',type:'button','aria-expanded':othersOpen?'true':'false',style:'width:100%',onclick:function(){othersOpen=!othersOpen;draw()}},'Other saints ('+rest.length+') '+(othersOpen?'▴':'▾'))]:[],
-    othersOpen?rest.map(srow):[],
-    orphans.length?[h('p',{class:'note',style:'margin:6px 0 0',text:'Other links'})]:[],
-    orphans.map(function(g){return row(g,null)})))}
- var form=h('div',{class:'form'},
-  h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'People & links'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
-  h('p',{class:'note',style:'margin:0',text:'Each saint gets their own link. Block or delete a link any time to close access. Change Reader or Editor whenever you like. An editor can be limited to chosen tours.'}),
-  body);
- modal.append(form);document.body.append(modal);backable(modal);load()}
 
 // Devices: each phone gets its own ID and checks in, so the admin can see which phones use each link.
 function devId(){try{if(window.TourBridge&&TourBridge.deviceId){var ai=String(TourBridge.deviceId()||'');if(ai.length>=8)return 'a-'+ai}}catch(x){}var k='devId',v='';try{v=localStorage.getItem(k)||''}catch(x){}if(!v){v=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12));try{localStorage.setItem(k,v)}catch(x){}}return v}
@@ -2334,14 +2252,48 @@ function openAdminMenu(){
  var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Admin',onclick:function(ev){if(ev.target===modal)modal.remove()}});
  function item(ic,l,fn){return h('button',{class:'btn',type:'button',style:'width:100%;text-align:left;padding:13px 14px;font-weight:700',onclick:function(){modal.remove();fn()}},ic+'  '+l)}
  modal.append(h('div',{class:'form'},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'🔑 Admin'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
-  item('👥','People',openPeople),item('➕','Add saints & links',openAdmin),item('🔔','Notification alerts',openNotif)));
+  item('👥','People & links',openPeople),item('🔔','Notification alerts',openNotif)));
  document.body.append(modal);backable(modal)}
 function openPeople(){
- var pass=getPass(),devs=[],guests=[],msg='',loading=true,open={};
- var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'People'}),body=h('div',{style:'display:flex;flex-direction:column;gap:10px'});
+ var pass=getPass(),devs=[],guests=[],msg='',loading=true,open={},addOpen=false,busy=false;
+ var inSt='padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)';
+ var nameIn=h('input',{type:'text',placeholder:'Name, e.g. Nandkishor Dasji',autocomplete:'off',style:inSt});
+ var roleSel=h('select',{style:inSt},h('option',{value:'reader',text:'Reader (view only)'}),h('option',{value:'editor',text:'Editor (can change)'}));
+ var codeCk=h('input',{type:'checkbox',checked:true});
+ var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'People and links'}),body=h('div',{style:'display:flex;flex-direction:column;gap:10px'});
  function mergeDevs(rows){var m={},out=[];(rows||[]).slice().sort(function(a,b){return a.last_seen<b.last_seen?1:-1}).forEach(function(d){var k=[d.slug,d.kind,d.model,d.removed?1:0].join('|'),x=m[k];if(!x){x=m[k]=Object.assign({},d,{ids:[d.id]});out.push(x)}else{x.ids.push(d.id);x.visits=(x.visits||0)+(d.visits||0);if(d.first_seen<x.first_seen)x.first_seen=d.first_seen;x.label=x.label||d.label;x.devname=x.devname||d.devname}});return out}
  function load(soft){if(!soft){loading=true;draw()}return Promise.all([rpc('admin_list_devices',{p_passcode:pass}),rpc('admin_list_guests',{p_passcode:pass})]).then(function(r){devs=mergeDevs(r[0]);guests=r[1]||[];loading=false;draw()}).catch(function(e){loading=false;msg=adminErr(e);draw()})}
  function fail(e){msg=adminErr(e);load(true)}
+ function mkLink(s,role){return rpc('admin_add_guest',{p_passcode:pass,p_name:s.name,p_slug:slugify(s.name)+(codeCk.checked?'-'+rcode():''),p_role:role||(s.id===ME?'editor':'reader'),p_saint_id:s.id})}
+ function makeOne(s){msg='';mkLink(s).then(function(){load(true)}).catch(function(e){msg=adminErr(e);draw()})}
+ function missing(){return state.saints.filter(function(s){return !guests.some(function(g){return g.saint_id===s.id})})}
+ function makeAll(){var todo=missing();if(!todo.length){msg='Everyone already has a link.';draw();return}
+  busy=true;msg='';draw();var i=0,bad=0;
+  (function next(){var s=todo[i++];if(!s){busy=false;msg='Made '+(todo.length-bad)+' link'+(todo.length-bad===1?'':'s')+'.'+(bad?' '+bad+' did not work. Tap again to retry.':'');load(true);return}
+   mkLink(s).catch(function(){bad++}).then(next)})()}
+ function addSaint(){var nm=nameIn.value.trim();if(!nm){nameIn.focus();return}if(busy)return;
+  var s={id:'x_'+slugify(nm).replace(/-/g,'')+Date.now().toString(36).slice(-3),name:nm,role:'Vakta',guest:true,short:initialsOf(nm)};
+  state.saints.push(s);ui.dirty++;save();
+  msg='';busy=true;draw();
+  mkLink(s,roleSel.value).then(function(g){busy=false;nameIn.value='';addOpen=false;msg='Added '+nm+'. Link: '+guestBase()+g.slug;load(true)}).catch(function(e){busy=false;msg='Saint added, but the link failed: '+adminErr(e);load(true)})}
+ function shareLink(g){var u=guestBase()+g.slug,txt='\u0A9C\u0AAF \u0AB6\u0ACD\u0AB0\u0AC0 \u0AB8\u0ACD\u0AB5\u0ABE\u0AAE\u0ABF\u0AA8\u0ABE\u0AB0\u0ABE\u0AAF\u0AA3. Your personal link for the tour program: '+u,url='https://wa.me/?text='+encodeURIComponent(txt);
+  try{if(window.TourBridge&&TourBridge.openUrl){TourBridge.openUrl(url);return}}catch(x){}
+  window.open(url,'_blank')}
+ function topBar(){
+   var nMiss=missing().length;
+   if(addOpen)body.append(h('div',{style:'display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px'},
+    h('div',{class:'f'},h('label',{text:'Add a new saint'}),nameIn),
+    h('div',{class:'f'},h('label',{text:'Access'}),roleSel),
+    h('label',{style:'display:flex;gap:8px;align-items:center;font-size:13px'},codeCk,'Add a short random code to links (harder to guess)'),
+    h('div',{class:'row'},h('button',{class:'btn pri',type:'button',disabled:busy,onclick:addSaint},busy?'Adding':'Add saint and make link'),h('button',{class:'btn',type:'button',onclick:function(){addOpen=false;draw()}},'Cancel'))));
+   else body.append(h('div',{class:'row'},h('button',{class:'btn pri',type:'button',onclick:function(){addOpen=true;draw();setTimeout(function(){nameIn.focus()},50)}},'+ Add saint'),
+    nMiss?h('button',{class:'btn',type:'button',disabled:busy,onclick:makeAll},busy?'Making links':'Make links for '+nMiss):null));
+   var live=devs.filter(function(d){return !d.removed&&d.kind!=='website'}),day=live.filter(function(d){return Date.now()-new Date(d.last_seen).getTime()<86400000}).length,by={},flags=0;
+   live.forEach(function(d){(by[d.slug]=by[d.slug]||[]).push(d)});
+   Object.keys(by).forEach(function(k){if(by[k].length>1&&by[k].some(isNew))flags++});
+   var st=function(n,l,c){return h('div',{style:'background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px'},h('div',{style:'font-family:var(--display);font-size:22px;font-weight:700;'+(c?'color:'+c:''),text:String(n)}),h('div',{class:'faint',style:'font-size:12px',text:l}))};
+   body.append(h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:8px'},st(live.length,live.length===1?'device':'devices'),st(day,'active today'),st(flags,'needs a look',flags?'#B45309':'')))}
+
  function devAct(d,a){msg='';Promise.all(d.ids.map(function(id){return rpc('admin_set_device',{p_passcode:pass,p_id:id,p_action:a})})).then(function(){load(true)}).catch(fail)}
  function isNew(d){return Date.now()-new Date(d.first_seen).getTime()<86400000}
  function allTours(){return (state.tours||[]).filter(function(t){return tourStatus(t)!=='finished'}).sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0})}
@@ -2362,9 +2314,11 @@ function openPeople(){
   function seg(l,v){var on=g.role===v;return h('button',{type:'button',style:'all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:9px;font-weight:700;font-size:13px;background:'+(on?'var(--accent)':'transparent')+';color:'+(on?'#fff':'var(--muted)'),onclick:function(){if(on)return;g.role=v;draw();rpc('admin_update_guest',{p_passcode:pass,p_id:g.id,p_blocked:null,p_role:v}).then(function(){load(true)}).catch(fail)}},l)}
   box.append(h('div',{style:'display:flex;background:#fff;border:1px solid var(--line);border-radius:11px;padding:3px'},seg('Editor','editor'),seg('Reader','reader')));
   if(edit){
-   var cur=Array.isArray(g.edit_tours)?g.edit_tours:ids.slice();
-   box.append(h('div',{},h('b',{text:'Can edit these tours'}),h('div',{class:'faint',style:'font-size:12px;margin-bottom:6px',text:'He can only view the tours that are not ticked.'}),
-    chipSet(cur,function(id,on){var n=ids.filter(function(x){return x===id?on:cur.indexOf(x)>-1});g.edit_tours=n;draw();rpc('admin_set_guest_tours',{p_passcode:pass,p_id:g.id,p_tours:n}).catch(fail)})));
+   var allT=!Array.isArray(g.edit_tours),cur=allT?ids.slice():g.edit_tours;
+   box.append(sw('Can edit all tours','Includes tours you add later.',allT,function(){var v=allT?ids.slice():null;g.edit_tours=v;draw();rpc('admin_set_guest_tours',{p_passcode:pass,p_id:g.id,p_tours:v}).catch(fail)}));
+   if(!allT)box.append(h('div',{},h('b',{text:'Can edit these tours'}),h('div',{class:'faint',style:'font-size:12px;margin-bottom:6px',text:'He can only view the tours that are not ticked.'}),
+    chipSet(cur,function(id,on){var n=ids.filter(function(x){return x===id?on:cur.indexOf(x)>-1});g.edit_tours=n;draw();rpc('admin_set_guest_tours',{p_passcode:pass,p_id:g.id,p_tours:n}).catch(fail)}),
+    cur.length?null:h('div',{class:'faint',style:'color:#b3261e;font-size:12px;margin-top:6px',text:'No tours ticked: this person can only view.'})));
    box.append(sw('Can add new tours','',!!g.can_add_tours,function(){g.can_add_tours=!g.can_add_tours;draw();rpc('admin_set_guest_add_tours',{p_passcode:pass,p_id:g.id,p_allow:g.can_add_tours}).catch(fail)}));
    box.append(h('div',{class:'faint',style:'font-size:12px',text:'Cashier: full access on the tours he can edit.'}));
   }else{
@@ -2373,7 +2327,8 @@ function openPeople(){
    if(on)box.append(chipSet(cv,function(id,add){var n=ids.filter(function(x){return x===id?add:cv.indexOf(x)>-1});g.cash_view=n;draw();rpc('admin_set_guest_cash_view',{p_passcode:pass,p_id:g.id,p_tours:n}).catch(fail)}));
   }
   var cp=h('button',{class:'btn sm',type:'button'},'Copy link');cp.addEventListener('click',function(){copyText(guestBase()+g.slug,cp)});
-  box.append(h('div',{class:'row'},cp,s?h('button',{class:'btn sm',type:'button',onclick:function(){openSaintEdit(s,load)}},'Edit name & photo'):null,
+  box.append(h('div',{class:'faint',style:'font-size:12px;word-break:break-all',text:guestBase()+g.slug}));
+   box.append(h('div',{class:'row'},cp,h('button',{class:'btn sm',type:'button',onclick:function(){shareLink(g)}},'Share on WhatsApp'),s?h('button',{class:'btn sm',type:'button',onclick:function(){openSaintEdit(s,load)}},'Edit name & photo'):null,
    h('button',{class:'btn sm',type:'button',onclick:function(){rpc('admin_update_guest',{p_passcode:pass,p_id:g.id,p_blocked:!g.blocked,p_role:null}).then(function(){load(true)}).catch(fail)}},g.blocked?'Unblock':'Block'),
    h('button',{class:'btn sm danger',type:'button',onclick:function(){if(confirm('Remove the link for '+g.name+'? It will stop working.'))rpc('admin_delete_guest',{p_passcode:pass,p_id:g.id}).then(function(){load(true)}).catch(fail)}},'Delete link')));
   return box}
@@ -2384,24 +2339,25 @@ function openPeople(){
   var chip=o.admin?'Admin':g?(g.role==='editor'?'Editor':'Reader'):'';
   return h('div',{style:'border:1px solid '+(flag?'#F59E0B':'var(--line)')+';border-radius:16px;background:var(--surface);overflow:hidden'+(g&&g.blocked?';opacity:.65':'')},
    h('div',{style:'display:flex;align-items:center;gap:10px;padding:12px'},o.s?av(o.s.id):h('span',{style:'width:40px;height:40px;border-radius:50%;background:#3a2410;color:#fff;display:grid;place-items:center;font-size:18px',text:'🔑'}),
-    h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700;font-size:15px',text:o.name+(g&&g.blocked?'  (blocked)':'')}),h('div',{class:'faint',style:'font-size:12px',text:o.admin?'You':g?(g.role==='editor'?'Editor':'Reader'):'No link yet'})),
+    h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700;font-size:15px',text:o.name+(g&&g.blocked?'  (blocked)':'')}),h('div',{class:'faint',style:'font-size:12px',text:o.admin?'You':g?(seenTxt(g.last_seen)+' \u00b7 '+(g.visits||0)+((g.visits||0)===1?' visit':' visits')):'No link yet'})),
     chip?h('span',{style:'font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap;'+(o.admin?'background:#3a2410;color:#fff':g.role==='editor'?'background:#E4F2E8;color:#1e7d3c':'background:var(--soft);color:var(--accent)'),text:chip}):null),
    flag?h('div',{style:'margin:0 12px 10px;background:#FEF3C7;color:#B45309;font-size:13px;font-weight:600;padding:7px 10px;border-radius:9px',text:'⚠ A second phone signed in '+devAgo(nw.first_seen).replace(/^Last seen /,'').replace('Online now','just now')}):null,
    ds.length?ds.map(function(d){return devRow(d)}):h('div',{class:'faint',style:'border-top:1px solid var(--line);padding:10px 12px;font-size:13px',text:g||o.admin?(web.length?'Only opened in a browser':'Not signed in on any phone yet'):'No link yet'}),
    ds.length&&web.length?h('div',{class:'faint',style:'border-top:1px solid var(--line);padding:6px 12px;font-size:12px',text:'Also opened in a browser '+web.reduce(function(a,d){return a+(d.visits||1)},0)+' times'}):null,
-   g?h('button',{type:'button',style:'all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;padding:10px 12px;border-top:1px solid var(--line);color:var(--accent);font-weight:700;font-size:13px',onclick:function(){open[key]=!isOpen;draw()}},h('span',{text:'Settings'}),h('span',{text:isOpen?'▴':'▾'})):(!o.admin?h('div',{style:'border-top:1px solid var(--line);padding:10px 12px'},h('button',{class:'btn sm',type:'button',onclick:function(){modal.remove();openAdmin()}},'Make link')):null),
+   g?h('button',{type:'button',style:'all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;padding:10px 12px;border-top:1px solid var(--line);color:var(--accent);font-weight:700;font-size:13px',onclick:function(){open[key]=!isOpen;draw()}},h('span',{text:'Settings'}),h('span',{text:isOpen?'▴':'▾'})):(!o.admin?h('div',{style:'border-top:1px solid var(--line);padding:10px 12px'},h('button',{class:'btn sm',type:'button',onclick:function(){makeOne(o.s)}},'Make link')):null),
    g&&isOpen?perms(g,o.s):null)}
  function draw(){var sc=modal.scrollTop;body.textContent='';requestAnimationFrame(function(){modal.scrollTop=sc});
   if(msg)body.append(h('p',{class:'note',style:'margin:0',text:msg}));
   if(loading){body.append(h('p',{class:'note',text:'Loading'}));return}
+  topBar();
   var admName=((state.saints||[]).find(function(x){return x.id==='mm'})||{}).name||'Admin';
   body.append(person({admin:true,key:'admin',name:admName+' · admin password',s:null,g:null,ds:devs.filter(function(d){return d.slug==='__admin'})}));
   var used={};
   orderedSaints().forEach(function(s){var gs=guests.filter(function(x){return x.saint_id===s.id}),g=gs[0]||null;gs.forEach(function(x){used[x.slug]=1});
    body.append(person({key:'s'+s.id,name:s.name,s:s,g:g,ds:devs.filter(function(d){return gs.some(function(x){return x.slug===d.slug})})}))});
   guests.filter(function(x){return !used[x.slug]}).forEach(function(g){body.append(person({key:'g'+g.id,name:g.name,s:null,g:g,ds:devs.filter(function(d){return d.slug===g.slug})}))})}
- modal.append(h('div',{class:'form'},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'People'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
-  h('p',{class:'note',style:'margin:0',text:'Each saint, the phones he is signed in on, and what he can do. Remove signs a phone out for good.'}),body));
+ modal.append(h('div',{class:'form'},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'People & links'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
+  h('p',{class:'note',style:'margin:0',text:'Each saint has one link and the phones signed in on it. Open Settings to change access, copy or share the link, block or delete it. Remove signs a phone out for good.'}),body));
  document.body.append(modal);backable(modal);load()}
 
 // Notifications page (shown in the Android app): every saint sets notification/sound per type; admin also sets the alerts and spoken text.
