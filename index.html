@@ -474,7 +474,9 @@ body{
  display:grid; grid-template-columns:94px minmax(0,1fr); gap:14px; align-items:center;
  margin-top:14px; padding:12px; border:1px solid #e6c47f; border-radius:16px;
  background:rgba(255,255,255,.72); position:relative; z-index:1;
+ height:142px; grid-template-rows:minmax(0,1fr); overflow:hidden;
 }
+.hero .hinfo{min-width:0;min-height:0;align-self:stretch;display:flex;flex-direction:column}
 .hero img{
  width:94px;height:116px;object-fit:cover;object-position:center 20%;
  border-radius:12px;border:2px solid #d7a64f;box-shadow:0 3px 12px rgba(88,48,8,.18);
@@ -482,12 +484,11 @@ body{
 }
 .hero .mantra{font-family:var(--display);font-size:19px;font-weight:700;color:#8b3c12;line-height:1.2}
 .hero .blessing{font-size:13px;color:#765538;margin-top:5px}
-.hero .wx{margin-top:6px;display:flex;flex-direction:column;gap:2px}
-.hero .wx .now{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.hero .wx .t{font-family:var(--display);font-size:30px;font-weight:700;color:#7b3511;line-height:1}
-.hero .wx .d{font-size:14px;font-weight:600;color:#5b3a1f}
-.hero .wx .m{font-size:12.5px;color:#765538}
-.tithi{margin-top:9px;display:flex;flex-direction:column;gap:7px}
+.tithi{display:flex;flex-direction:column;gap:4px;flex:1;min-height:0;position:relative}
+.tbd{font-weight:700;font-size:15px;line-height:1.25;flex:none}
+.tbody{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:7px}
+.tmore{position:absolute;right:0;bottom:0;border:1px solid #e6c47f;background:#fff7e6;color:var(--accent);font:inherit;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;cursor:pointer;box-shadow:0 -8px 8px 2px rgba(255,247,230,.95)}
+.tfull{display:flex;flex-direction:column;gap:9px}
 .tg{--c:#9b3568}.tg.i{--c:#167b83}.tg.b{--c:#6b5b2a}
 .tg .tgh{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:1px 9px;border-radius:999px;color:#fff;background:var(--c)}
 .tg ul{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
@@ -546,7 +547,7 @@ body{
 .btn.pri{background:#a94712;border-color:#a94712}
 .chip[aria-pressed="true"]{border-color:#b85b16;box-shadow:inset 0 0 0 1px #b85b16}
 .bar{background:rgba(255,253,248,.96);border-color:#ead7b5;backdrop-filter:blur(10px)}
-@media(max-width:420px){.head{padding:14px}.hero{grid-template-columns:78px minmax(0,1fr);gap:10px}.hero img{width:78px;height:100px}.hero .mantra{font-size:17px}}
+@media(max-width:420px){.head{padding:14px}.hero{grid-template-columns:78px minmax(0,1fr);gap:10px;height:126px}.hero img{width:78px;height:100px}.hero .mantra{font-size:17px}}
 
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tile{border:0;border-radius:14px;padding:12px 14px;text-align:left;color:#fff;background:linear-gradient(160deg,var(--c),color-mix(in srgb,var(--c) 78%,#6b330d));display:flex;flex-direction:column;gap:2px;min-height:96px}
@@ -563,10 +564,10 @@ body{
 :root[data-theme=dark]{color-scheme:dark;--bg:#16100b;--surface:#241911;--fg:#f5e6d0;--muted:#c3aa8e;--line:#4b3725;--accent:#e58b3a;--soft:#38281a;--now:#2f9e63}
 :root[data-theme=dark] body{background:radial-gradient(ellipse at top,rgba(190,110,30,.18),transparent 45%),var(--bg)}
 :root[data-theme=dark] .head{border-color:#5a4026;background:linear-gradient(135deg,#2a1c10,#33220f 55%,#241911);box-shadow:0 7px 24px rgba(0,0,0,.45)}
-:root[data-theme=dark] .head h1,:root[data-theme=dark] .hero .wx .t{color:#ffd9a3}
-:root[data-theme=dark] .head .sub,:root[data-theme=dark] .hero .wx .m,:root[data-theme=dark] .hero .blessing{color:#d1b79a}
+:root[data-theme=dark] .head h1{color:#ffd9a3}
+:root[data-theme=dark] .tmore{background:#3a2a1a;border-color:#7a5a30;color:#ffc27a;box-shadow:0 -8px 8px 2px rgba(58,42,26,.95)}
+:root[data-theme=dark] .head .sub,:root[data-theme=dark] .hero .blessing{color:#d1b79a}
 :root[data-theme=dark] .hero{border-color:#5a4026;background:rgba(36,25,17,.85)}
-:root[data-theme=dark] .hero .wx .d{color:#f1d6b3}
 :root[data-theme=dark] .hero .mantra,:root[data-theme=dark] .place .where,:root[data-theme=dark] .drawer .chip .ck,:root[data-theme=dark] .stab{color:#ffc27a}
 :root[data-theme=dark] .hpic,:root[data-theme=dark] .hpic.empty{background:#3a2a1a;border-color:#7a5a30}
 :root[data-theme=dark] .stab,:root[data-theme=dark] .bell{background:var(--surface);border-color:#5a4026}
@@ -1571,53 +1572,6 @@ function applyTheme(){document.documentElement.setAttribute('data-theme',theme);
 applyTheme();
 function themeBtn(){return h('button',{class:'thm',type:'button','aria-label':theme==='dark'?'Switch to light mode':'Switch to dark mode',title:theme==='dark'?'Light mode':'Dark mode',onclick:function(){var nt=theme==='dark'?'light':'dark';if(ui.viewAs){vaSave({theme:nt});return}theme=nt;try{localStorage.setItem('theme',theme)}catch(x){}applyTheme();render();ssPush()}},theme==='dark'?'☀️':'🌙')}
 function setLang(l){if(ui.viewAs){vaSave({lang:l});return}lang=l;try{localStorage.setItem('lang',l)}catch(x){}render();pushLang();ssPush()}
-var wxCache={};
-var wxPos=null,wxBusy=false,wxTried=false,wxErr='',wxNames={};
-try{wxPos=JSON.parse(localStorage.getItem('wxPos')||'null')}catch(x){}
-function locate(){
- if(wxBusy)return;
- if(!navigator.geolocation){wxErr='unsupported';return}
- wxBusy=true;
- navigator.geolocation.getCurrentPosition(function(p){
-  wxBusy=false;wxErr='';
-  wxPos={lat:+p.coords.latitude.toFixed(2),lon:+p.coords.longitude.toFixed(2)};
-  try{localStorage.setItem('wxPos',JSON.stringify(wxPos))}catch(x){}
-  render()
- },function(e){wxBusy=false;wxErr=e&&e.code===1?'denied':'fail';render()},{enableHighAccuracy:false,timeout:15000,maximumAge:1800000})}
-function placeName(pos,cb){
- var k=pos.lat+','+pos.lon+','+lang;if(wxNames[k]!==undefined){cb(wxNames[k]);return}
- wxNames[k]='';
- fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+pos.lat+'&longitude='+pos.lon+'&localityLanguage='+(lang==='gu'?'gu':'en')).then(function(r){return r.ok?r.json():null}).then(function(j){
-  wxNames[k]=(j&&(j.city||j.locality||j.principalSubdivision))||'';cb(wxNames[k])}).catch(function(){})}
-function skyLabel(c,day){
- if(day){return c<=15?T('Sunny'):c<=40?T('Mostly sunny'):c<=70?T('Partly cloudy'):c<=90?T('Mostly cloudy'):T('Overcast')}
- return c<=15?T('Clear night'):c<=40?T('Mostly clear'):c<=70?T('Partly cloudy'):c<=90?T('Mostly cloudy'):T('Overcast')}
-function skyIcon(c,day){
- if(day){return c<=15?'☀️':c<=40?'🌤️':c<=70?'⛅':c<=90?'🌥️':'☁️'}
- return c<=40?'🌙':'☁️'}
-function weatherEl(){
- var box=h('div',{class:'wx'});
- if(!wxTried){wxTried=true;locate()}   // asks once per visit; silent if already allowed
- if(!wxPos){
-  if(wxBusy)box.append(h('div',{class:'m',text:T('Finding your location…')}));
-  else{
-   box.append(h('div',{class:'m',text:wxErr==='denied'?T('Location is blocked. Allow location for this site to see the weather where you are.'):wxErr==='unsupported'?T('This device cannot share its location.'):T('Could not find your location.')}));
-   if(wxErr!=='unsupported')box.append(h('button',{class:'btn sm',type:'button',style:'align-self:flex-start;margin-top:4px',onclick:function(){wxTried=true;locate();render()}},T('Show weather here')));
-  }
-  return box}
- var key=wxPos.lat+','+wxPos.lon,nkey=key+','+lang;
- function fill(r){
-  box.textContent='';var nm=wxNames[nkey]||'';
-  box.append(h('div',{class:'now'},h('span',{class:'t',text:dg(Math.round(r.t))+'°C'}),h('span',{class:'d',text:skyIcon(r.c,r.day)+' '+skyLabel(r.c,r.day)})),
-   h('div',{class:'m',text:T('Cloud cover')+' '+dg(Math.round(r.c))+'%'+(nm?' · '+nm:'')}))}
- var hit=wxCache[key];
- if(hit)fill(hit.r);
- placeName(wxPos,function(){var h2=wxCache[key];if(h2&&box.isConnected)fill(h2.r)});
- if(!hit||Date.now()-hit.at>600000){
-  fetch('https://api.open-meteo.com/v1/forecast?latitude='+wxPos.lat+'&longitude='+wxPos.lon+'&current=temperature_2m,cloud_cover,is_day&timezone=auto').then(function(r){return r.ok?r.json():null}).then(function(j){
-   var c=j&&j.current;if(!c||c.temperature_2m==null||c.cloud_cover==null)return;
-   var r={t:c.temperature_2m,c:c.cloud_cover,day:c.is_day===1};wxCache[key]={r:r,at:Date.now()};fill(r)}).catch(function(){})}
- return box}
 var tithiL=null,tithiI={},tithiBusy={};ui.tithiOpen='';
 function loadTithi(){if(tithiL)return;fetch('tithi-l.json').then(function(r){return r.ok?r.json():null}).then(function(j){tithiL=j||{};render()}).catch(function(){tithiL={}})}
 function loadYear(y){if(tithiI[y]||tithiBusy[y])return;tithiBusy[y]=1;fetch('tithi-i-'+y+'.json').then(function(r){return r.ok?r.json():{}}).then(function(j){tithiI[y]=j||{};render()}).catch(function(){delete tithiBusy[y]})}
@@ -1627,22 +1581,31 @@ function loadBhuj(){if(BHUJ)return;BHUJ={};fetch('bhuj-tithi.json').then(functio
 // Gujarati date from the Bhuj Mandir calendar, e.g. "Samvat 2083 · Kartik Sud 5"
 function bhujDate(d){var x=BHUJ&&BHUJ[d];if(!x)return '';var gu=lang==='gu',m=BM[x[0]],p=x[1]==='s'?(gu?'સુદ':'Sud'):(gu?'વદ':'Vad');
  return dg(2083)+' · '+(gu?m[0]:m[1])+' '+p+'-'+x[2].split('/').map(dg).join('/')}
-function tithiEl(){
- var box=h('div',{class:'tithi'}),y=ui.date.slice(0,4);
- loadYear(y);if(!tithiL)loadTithi();loadBhuj();
- var bd=bhujDate(ui.date);if(bd)box.append(h('div',{style:'font-weight:700;font-size:15px',text:'\u{1F4C5} '+bd}));
+function tithiParts(){
+ var y=ui.date.slice(0,4),gu=lang==='gu',bd=bhujDate(ui.date);
  var l=(tithiL&&tithiL[ui.date])||[],i=(tithiI[y]&&tithiI[y][ui.date])||[];
  var nk=function(x){return x[0].toLowerCase().replace(/[^a-z0-9]/g,'')},ik={},lk={};
  i.forEach(function(x){ik[nk(x)]=1});l.forEach(function(x){lk[nk(x)]=1});
  var both=l.filter(function(x){return ik[nk(x)]});
  l=l.filter(function(x){return !ik[nk(x)]});i=i.filter(function(x){return !lk[nk(x)]});
- var all=ui.tithiOpen===ui.date,room=all?999:4,total=both.length+l.length+i.length;
- function grp(cls,label,items){
-  if(!items.length||room<=0)return null;
-  var shown=items.slice(0,room);room-=shown.length;
-  return h('div',{class:'tg '+cls},h('span',{class:'tgh',text:label}),h('ul',{},shown.map(function(x){return h('li',{text:lang==='gu'&&x[1]?x[1]:x[0]})})))}
- [grp('b',lang==='gu'?'ભારત અને લંડન':'India & London',both),grp('l',lang==='gu'?'લંડન':'London',l),grp('i',lang==='gu'?'ભારત':'India',i)].forEach(function(g){if(g)box.append(g)});
- if(total>4&&!all)box.append(h('button',{class:'btn sm',type:'button',style:'align-self:flex-start',onclick:function(){ui.tithiOpen=ui.date;render()}},(lang==='gu'?'વધુ બતાવો ':'Show ')+dg(total-4)+(lang==='gu'?'':' more')));
+ return {bd:bd,groups:[['b',gu?'ભારત અને લંડન':'India & London',both],['l',gu?'લંડન':'London',l],['i',gu?'ભારત':'India',i]].filter(function(g){return g[2].length})}}
+function tithiGroups(P){return P.groups.map(function(g){return h('div',{class:'tg '+g[0]},h('span',{class:'tgh',text:g[1]}),h('ul',{},g[2].map(function(x){return h('li',{text:lang==='gu'&&x[1]?x[1]:x[0]})})))})}
+function openTithi(P){
+ var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Calendar',onclick:function(ev){if(ev.target===modal)modal.remove()}});
+ modal.append(h('div',{class:'form'},
+  h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:(lang==='gu'?'કૅલેન્ડર · ':'Calendar · ')+fmt(ui.date,{day:'numeric',month:'short',year:'numeric'})}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'\u00d7')),
+  P.bd?h('div',{style:'font-weight:700;font-size:15px',text:'\u{1F4C5} '+P.bd}):null,
+  h('div',{class:'tfull'},tithiGroups(P))));
+ document.body.append(modal);backable(modal)}
+// The picture card keeps one fixed size. Calendar lines that do not fit are cut off there and open in full when tapped.
+function tithiEl(){
+ var y=ui.date.slice(0,4);loadYear(y);if(!tithiL)loadTithi();loadBhuj();
+ var P=tithiParts(),box=h('div',{class:'tithi'});
+ if(P.bd)box.append(h('div',{class:'tbd',text:'\u{1F4C5} '+P.bd}));
+ var body=h('div',{class:'tbody'},tithiGroups(P)),more=h('button',{class:'tmore',type:'button'},lang==='gu'?'બધું જુઓ \u25BE':'Tap to see all \u25BE');
+ function open(){openTithi(P)}
+ more.style.display='none';more.onclick=open;box.append(body,more);
+ requestAnimationFrame(function(){if(!body.isConnected)return;if(body.scrollHeight>body.clientHeight+1){more.style.display='';body.style.cursor='pointer';body.onclick=open}});
  return box}
 var REMINDERS_READY=true;
 var VAPID_PUB='BLJi4mgsBe6I95p6yNNfc7_VnTVb0ZJuLRhLWuTtWyttsjbQmifWkvzp3LD0cxC0pfSgb_H9GD-aSq_kkKHPSJ0';
@@ -1789,8 +1752,7 @@ function render(){
   remMsgEl(),
   h('div',{class:'hero'},
    heroPic(),
-   h('div',{},
-    weatherEl(),
+   h('div',{class:'hinfo'},
     tithiEl(),
     ))));
  var tabs=[['day','Day'],['plan','Tours'],['sum','Summary']];
