@@ -2490,7 +2490,7 @@ function vaBanner(){
  return h('div',{style:'position:sticky;top:0;z-index:60;background:#3a2410;color:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.25)'},
   h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700',text:'👁 Viewing as '+v.name+' · '+(v.role==='editor'?'Editor':'Reader')}),
    h('div',{style:'opacity:.85;font-size:12px',text:(v.msg||'Changes here are sent to his phone')+' · Bell: '+bell+(v.push?' · '+v.push+(v.push===1?' phone gets':' phones get')+' reminders':'')})),
-  h('button',{class:'btn sm',type:'button',style:'flex:none',onclick:exitViewAs},'Exit'))}
+  h('button',{class:'btn sm',type:'button','aria-label':'Exit view',style:'flex:none;background:#fff;color:#3a2410;border-color:#fff;font-weight:700',onclick:exitViewAs},'✕ Exit'))}
 function vaBellRow(){
  var v=ui.viewAs,on=v.row.bell===true||(v.row.bell==null&&v.row.rem_state==='on'),knob=h('span',{style:'position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;left:'+(on?'21px':'3px')});
  var t=h('button',{type:'button',role:'switch','aria-checked':on?'true':'false','aria-label':'Reminder bell',style:'all:unset;cursor:pointer;width:44px;height:26px;border-radius:99px;position:relative;flex:none;background:'+(on?'#1e7d3c':'#cdbfa8')},knob);
