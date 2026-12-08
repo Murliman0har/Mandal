@@ -25,7 +25,7 @@ public class TourSync {
   static SharedPreferences sp(Context c) { return c.getSharedPreferences("tour", 0); }
 
   public static void setPass(Context c, String p) {
-    SharedPreferences.Editor e = sp(c).edit().putString("pass", p == null ? "" : p);
+    SharedPreferences.Editor e = sp(c).edit().putString("pass", p == null ? "" : p).remove("reqtry").remove("isadmin").remove("reqfail");
     if (p == null || p.isEmpty()) { e.remove("data"); cancelAlarms(c); }
     e.apply();
     if (p == null || p.isEmpty()) updateWidgets(c); else syncAsync(c);
@@ -74,6 +74,7 @@ public class TourSync {
     try { String ti = get("https://murliman0har.github.io/Mandal/bhuj-tithi.json"); if (ti != null && ti.startsWith("{")) sp(c).edit().putString("tithi", ti).apply(); } catch (Exception ex) { }
     try { String nf = post("get_notif", body); if (nf != null) sp(c).edit().putString("cfg", nf).apply(); } catch (Exception ex) { }
     scheduleAlarms(c);
+    try { checkRequests(c); } catch (Exception ex) { }
   }
 
   static final Map<String, String> GUW = new HashMap<String, String>();
@@ -347,6 +348,74 @@ public class TourSync {
       if (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
       else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
     } catch (Exception ex) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); }
+  }
+
+  // ===== Join requests: tell the admin when a new phone is waiting to be let in =====
+  static final long JOIN_EVERY = 3L * 60000L;
+
+  // Asks the server who is waiting. Only the admin's passcode gets an answer, so other phones just stop asking.
+  static void checkRequests(Context c) {
+    SharedPreferences p = sp(c);
+    String pass = p.getString("pass", "");
+    if (pass.isEmpty()) return;
+    boolean admin = p.getBoolean("isadmin", false);
+    long t0 = System.currentTimeMillis();
+    if (!admin && t0 - p.getLong("reqtry", 0) < 6L * 3600000L) return;
+    String r;
+    try { r = post("admin_list_requests", new JSONObject().put("p_passcode", pass)); }
+    catch (Exception ex) { return; }
+    if (r == null) {
+      int f = p.getInt("reqfail", 0) + 1;
+      SharedPreferences.Editor e = p.edit().putInt("reqfail", f).putLong("reqtry", t0);
+      if (!admin || f >= 5) e.putBoolean("isadmin", false);
+      e.apply();
+      return;
+    }
+    p.edit().putBoolean("isadmin", true).putInt("reqfail", 0).apply();
+    try {
+      JSONArray a = new JSONArray(r);
+      Set<String> seen = new HashSet<String>(p.getStringSet("reqseen", new HashSet<String>()));
+      Set<String> waiting = new HashSet<String>();
+      NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+      for (int i = 0; i < a.length(); i++) {
+        JSONObject q = a.getJSONObject(i);
+        String id = q.optString("id", "");
+        if (id.isEmpty()) continue;
+        waiting.add(id);
+        if (seen.contains(id)) continue;
+        String nm0 = q.isNull("name") ? "" : q.optString("name", "");
+        String md = q.isNull("model") ? "" : q.optString("model", "");
+        showJoin(c, nm, id, !nm0.isEmpty() ? nm0 : (!md.isEmpty() ? md : "A new phone"), q.optString("code", ""));
+      }
+      for (String old : seen) if (!waiting.contains(old)) nm.cancel(old.hashCode());
+      p.edit().putStringSet("reqseen", waiting).apply();
+    } catch (Exception ex) { }
+    armJoin(c);
+  }
+
+  static void showJoin(Context c, NotificationManager nm, String id, String who, String code) {
+    if (android.os.Build.VERSION.SDK_INT >= 26) {
+      nm.createNotificationChannel(new android.app.NotificationChannel("join", "New phone requests", NotificationManager.IMPORTANCE_HIGH));
+    }
+    Intent oi = new Intent(c, ActionActivity.class);
+    oi.putExtra("act", "open"); oi.putExtra("val", "join");
+    PendingIntent pi = PendingIntent.getActivity(c, id.hashCode(), oi, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    String line = who + " \u00b7 code " + code;
+    android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "join") : new android.app.Notification.Builder(c);
+    b.setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("New phone wants to join").setContentText(line)
+      .setStyle(new android.app.Notification.BigTextStyle().bigText(line + "\nTap to accept or reject."))
+      .setContentIntent(pi).setAutoCancel(true);
+    nm.notify(id.hashCode(), b.build());
+  }
+
+  // On the admin's phone only: look again in a few minutes.
+  static void armJoin(Context c) {
+    try {
+      if (!sp(c).getBoolean("isadmin", false) || sp(c).getString("pass", "").isEmpty()) return;
+      AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+      PendingIntent pi = PendingIntent.getBroadcast(c, 99991, new Intent(c, JoinReceiver.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + JOIN_EVERY, pi);
+    } catch (Exception ex) { }
   }
 
   static void armRecheck(Context c) {
