@@ -562,6 +562,7 @@ body{
 .li .a{font-weight:600}.li .b{color:var(--muted);font-size:13px}
 .fill{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.fill:first-of-type{border-top:0}
 :root[data-theme=dark]{color-scheme:dark;--bg:#16100b;--surface:#241911;--fg:#f5e6d0;--muted:#c3aa8e;--line:#4b3725;--accent:#e58b3a;--soft:#38281a;--now:#2f9e63;--pbox:#2d2016;--pwhite:#241911}
+.stab.hasreq::after{content:'';position:absolute;top:0;right:0;width:13px;height:13px;border-radius:50%;background:#d93025;border:2px solid var(--surface)}
 :root[data-theme=dark] body{background:radial-gradient(ellipse at top,rgba(190,110,30,.18),transparent 45%),var(--bg)}
 :root[data-theme=dark] .head{border-color:#5a4026;background:linear-gradient(135deg,#2a1c10,#33220f 55%,#241911);box-shadow:0 7px 24px rgba(0,0,0,.45)}
 :root[data-theme=dark] .head h1{color:#ffd9a3}
@@ -2163,6 +2164,7 @@ function touchDevice(){var pw=getPass();if(!pw||!ui.authed||_devBusy||!navigator
  }).catch(function(){}).then(function(){_devBusy=false})}
 setTimeout(function(){try{window.TourBridge&&TourBridge.setPass(getPass());pushLang();window.TourBridge&&TourBridge.setPrefs&&TourBridge.setPrefs(JSON.stringify(nPrefs()))}catch(x){}},800);setTimeout(touchDevice,2500);setInterval(function(){if(document.visibilityState==='visible')touchDevice()},5*60*1000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')touchDevice()});
+setTimeout(function(){reqPoll()},3500);setInterval(reqPoll,20000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')reqPoll()});
 function devAgo(t){var s=(Date.now()-new Date(t).getTime())/1000;if(s<600)return 'Online now';if(s<3600)return 'Last seen '+Math.round(s/60)+' min ago';if(s<86400)return 'Last seen '+Math.round(s/3600)+(Math.round(s/3600)===1?' hour ago':' hours ago');
  var d=new Date(t),y=new Date();y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return 'Last seen yesterday, '+d.toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit',hour12:true});
  if(s<7*86400)return 'Last seen '+Math.floor(s/86400)+' days ago';return 'Last seen '+d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
@@ -2216,17 +2218,19 @@ function openAdminMenu(){
  var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Admin',onclick:function(ev){if(ev.target===modal)modal.remove()}});
  function item(ic,l,fn){return h('button',{class:'btn',type:'button',style:'width:100%;text-align:left;padding:13px 14px;font-weight:700',onclick:function(){modal.remove();fn()}},ic+'  '+l)}
  modal.append(h('div',{class:'form'},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'🔑 Admin'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
-  item('👥','People & links',openPeople),item('🔔','Notification alerts',openNotif)));
+  item('👥','People & links'+((ui.reqs||[]).length?' ('+ui.reqs.length+' waiting)':''),openPeople),item('🔔','Notification alerts',openNotif)));
  document.body.append(modal);backable(modal)}
 function openPeople(){
- var pass=getPass(),devs=[],guests=[],msg='',loading=true,open={},addOpen=false,busy=false;
+ var pass=getPass(),devs=[],guests=[],msg='',loading=true,open={},addOpen=false,busy=false,reqs=(ui.reqs||[]).slice(),pickId='',pickSel='',pickName='',pickRole='reader',decBusy=false;
  var inSt='padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)';
  var nameIn=h('input',{type:'text',placeholder:'Name, e.g. Nandkishor Dasji',autocomplete:'off',style:inSt});
  var roleSel=h('select',{style:inSt},h('option',{value:'reader',text:'Reader (view only)'}),h('option',{value:'editor',text:'Editor (can change)'}));
  var codeCk=h('input',{type:'checkbox',checked:true});
+ var pickNameIn=h('input',{type:'text',placeholder:'His name, e.g. Anandprakash Dasji',autocomplete:'off',style:inSt,oninput:function(){pickName=pickNameIn.value;pickGoUpdate()}});
+ var pickRoleSel=h('select',{style:inSt,onchange:function(){pickRole=pickRoleSel.value}},h('option',{value:'reader',text:'Reader (view only)'}),h('option',{value:'editor',text:'Editor (can change)'}));
  var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'People and links'}),body=h('div',{style:'display:flex;flex-direction:column;gap:10px'});
  function mergeDevs(rows){var m={},out=[];(rows||[]).slice().sort(function(a,b){return a.last_seen<b.last_seen?1:-1}).forEach(function(d){var k=[d.slug,d.kind,d.model,d.removed?1:0].join('|'),x=m[k];if(!x){x=m[k]=Object.assign({},d,{ids:[d.id]});out.push(x)}else{x.ids.push(d.id);x.visits=(x.visits||0)+(d.visits||0);if(d.first_seen<x.first_seen)x.first_seen=d.first_seen;x.label=x.label||d.label;x.devname=x.devname||d.devname}});return out}
- function load(soft){if(!soft){loading=true;draw()}return Promise.all([rpc('admin_list_devices',{p_passcode:pass}),rpc('admin_list_guests',{p_passcode:pass})]).then(function(r){devs=mergeDevs(r[0]);guests=r[1]||[];loading=false;draw()}).catch(function(e){loading=false;msg=adminErr(e);draw()})}
+ function load(soft){if(!soft){loading=true;draw()}return Promise.all([rpc('admin_list_devices',{p_passcode:pass}),rpc('admin_list_guests',{p_passcode:pass}),rpc('admin_list_requests',{p_passcode:pass}).catch(function(){return []})]).then(function(r){devs=mergeDevs(r[0]);guests=r[1]||[];reqs=Array.isArray(r[2])?r[2]:[];ui.reqs=reqs.slice();updateReqBar();loading=false;draw()}).catch(function(e){loading=false;msg=adminErr(e);draw()})}
  function fail(e){msg=adminErr(e);load(true)}
  function mkLink(s,role){return rpc('admin_add_guest',{p_passcode:pass,p_name:s.name,p_slug:slugify(s.name)+(codeCk.checked?'-'+rcode():''),p_role:role||(s.id===ME?'editor':'reader'),p_saint_id:s.id})}
  function makeOne(s){msg='';mkLink(s).then(function(){load(true)}).catch(function(e){msg=adminErr(e);draw()})}
@@ -2243,6 +2247,45 @@ function openPeople(){
  function shareLink(g){var u=guestBase()+g.slug,txt='\u0A9C\u0AAF \u0AB6\u0ACD\u0AB0\u0AC0 \u0AB8\u0ACD\u0AB5\u0ABE\u0AAE\u0ABF\u0AA8\u0ABE\u0AB0\u0ABE\u0AAF\u0AA3. Your personal link for the tour program: '+u,url='https://wa.me/?text='+encodeURIComponent(txt);
   try{if(window.TourBridge&&TourBridge.openUrl){TourBridge.openUrl(url);return}}catch(x){}
   window.open(url,'_blank')}
+function agoTxt(t){var m=Math.max(0,Math.round((Date.now()-new Date(t).getTime())/60000));return m<1?'just now':m+' min ago'}
+ function reqErr(e){var s=JSON.stringify(e||{});if(/request_gone/.test(s))return 'That request is no longer waiting. It may have expired.';if(/guest_blocked/.test(s))return 'This saint’s link is blocked. Unblock it in the list below, then accept again.';if(/bad_saint/.test(s))return 'Choose who this phone is first.';return adminErr(e)}
+ function decide(q,action){
+  var args={p_passcode:pass,p_id:q.id,p_action:action};
+  if(action==='accept'){
+   var s=null;
+   if(pickSel==='__new'){var nm=pickName.trim();if(!nm){pickNameIn.focus();return}
+    s={id:'x_'+slugify(nm).replace(/-/g,'')+Date.now().toString(36).slice(-3),name:nm,role:'Vakta',guest:true,short:initialsOf(nm)};state.saints.push(s);ui.dirty++;save()}
+   else s=state.saints.find(function(x){return x.id===pickSel});
+   if(!s)return;
+   args.p_saint_id=s.id;args.p_name=s.name;args.p_role=pickRole}
+  decBusy=true;msg='';draw();
+  rpc('admin_decide_request',args).then(function(){
+   decBusy=false;pickId='';pickSel='';pickName='';pickNameIn.value='';
+   msg=action==='accept'?'Accepted. His phone is opening the app now.':'Rejected. That phone was not let in.';
+   ui.reqs=(ui.reqs||[]).filter(function(x){return x.id!==q.id});updateReqBar();load(true)
+  }).catch(function(e){decBusy=false;msg=reqErr(e);load(true)})}
+ function pickGoUpdate(){var b=document.getElementById('pickgo');if(!b)return;var nm=pickName.trim();b.disabled=decBusy||!nm;b.textContent='Let him in'+(nm?' as '+nm:'')}
+ function rowSt(on){return 'display:flex;align-items:center;gap:10px;padding:8px 10px;width:100%;font:inherit;cursor:pointer;color:var(--fg);border-radius:10px;border:'+(on?'1.5px solid var(--accent)':'1px solid var(--line)')+';background:'+(on?'var(--soft)':'var(--surface)')}
+ function reqCard(q){
+  var label=q.name||q.model||'A phone',open=pickId===q.id,card='display:flex;flex-direction:column;gap:10px;padding:12px;border:1.5px solid var(--accent);border-radius:14px;background:var(--surface);color:var(--fg)';
+  var head=h('div',{style:'display:flex;gap:10px;align-items:center'},h('span',{style:'font-size:26px',text:'📱'}),h('div',{style:'min-width:0;flex:1'},h('div',{style:'font-weight:700',text:label}),h('div',{class:'faint',style:'font-size:12px',text:(q.info?q.info+' · ':'')+'asked '+agoTxt(q.created_at)})));
+  var code=h('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:var(--soft);color:var(--fg)'},h('span',{style:'font-size:13px',text:'The code on his phone must be'}),h('span',{style:'font-size:24px;font-weight:700;letter-spacing:4px',text:q.code}));
+  if(!open)return h('div',{style:card},head,code,h('div',{class:'row'},
+   h('button',{class:'btn pri',type:'button',disabled:decBusy,onclick:function(){pickId=q.id;pickSel='';draw()}},'Accept'),
+   h('button',{class:'btn danger',type:'button',disabled:decBusy,onclick:function(){decide(q,'reject')}},'Reject')));
+  var nw=pickSel==='__new',sel=nw?null:state.saints.find(function(x){return x.id===pickSel}),needsRole=nw||(sel&&!guests.some(function(g){return g.saint_id===sel.id}));
+  var rows=orderedSaints().map(function(s){var has=guests.some(function(g){return g.saint_id===s.id}),on=pickSel===s.id;
+   return h('button',{type:'button',style:rowSt(on),onclick:function(){pickSel=s.id;draw()}},av(s.id),h('span',{style:'flex:1;text-align:left;font-weight:'+(on?'700':'500'),text:s.name}),has?null:h('span',{class:'faint',style:'font-size:11px',text:'no link yet'}),on?h('span',{style:'color:var(--accent);font-weight:700',text:'✓'}):null)});
+  rows.push(h('button',{type:'button',style:rowSt(nw)+';border-style:dashed',onclick:function(){pickSel='__new';draw();setTimeout(function(){pickNameIn.focus()},30)}},h('span',{style:'font-size:18px;width:28px;text-align:center',text:'+'}),h('span',{style:'flex:1;text-align:left;font-weight:'+(nw?'700':'500'),text:'Someone new'})));
+  var ok=!decBusy&&(nw?pickName.trim().length>0:!!sel);
+  return h('div',{style:card},head,code,h('div',{style:'font-weight:700',text:'Who is this phone?'}),h('div',{style:'display:flex;flex-direction:column;gap:6px'},rows),
+   nw?pickNameIn:null,
+   needsRole?h('div',{class:'f'},h('label',{text:'Access for the new link'}),pickRoleSel):null,
+   h('div',{class:'row'},h('button',{id:'pickgo',class:'btn pri',type:'button',disabled:!ok,onclick:function(){decide(q,'accept')}},decBusy?'Letting in':'Let him in'+(nw?(pickName.trim()?' as '+pickName.trim():''):sel?' as '+sel.name:'')),
+    h('button',{class:'btn',type:'button',disabled:decBusy,onclick:function(){pickId='';pickSel='';draw()}},'Back')))}
+ function reqSection(){if(!reqs.length)return;
+  body.append(h('div',{style:'font-weight:700;font-size:15px',text:'Phones waiting to join ('+reqs.length+')'}));
+  reqs.forEach(function(q){body.append(reqCard(q))})}
  function topBar(){
    var nMiss=missing().length;
    if(addOpen)body.append(h('div',{style:'display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px'},
@@ -2313,6 +2356,7 @@ function openPeople(){
  function draw(){var sc=modal.scrollTop;body.textContent='';requestAnimationFrame(function(){modal.scrollTop=sc});
   if(msg)body.append(h('p',{class:'note',style:'margin:0',text:msg}));
   if(loading){body.append(h('p',{class:'note',text:'Loading'}));return}
+  reqSection();
   topBar();
   var admName=((state.saints||[]).find(function(x){return x.id==='mm'})||{}).name||'Admin';
   body.append(person({admin:true,key:'admin',name:admName+' · admin password',s:null,g:null,ds:devs.filter(function(d){return d.slug==='__admin'})}));
@@ -2322,7 +2366,8 @@ function openPeople(){
   guests.filter(function(x){return !used[x.slug]}).forEach(function(g){body.append(person({key:'g'+g.id,name:g.name,s:null,g:g,ds:devs.filter(function(d){return d.slug===g.slug})}))})}
  modal.append(h('div',{class:'form'},h('div',{class:'row',style:'justify-content:space-between;align-items:center'},h('h2',{style:'margin:0',text:'People & links'}),h('button',{class:'btn sm',type:'button','aria-label':'Close',onclick:function(){modal.remove()}},'×')),
   h('p',{class:'note',style:'margin:0',text:'Each saint has one link and the phones signed in on it. Open Settings to change access, copy or share the link, block or delete it. Remove signs a phone out for good.'}),body));
- document.body.append(modal);backable(modal);load()}
+ ui.onReqs=function(){if(!document.body.contains(modal)){ui.onReqs=null;return}reqs=(ui.reqs||[]).slice();if(pickId&&!reqs.some(function(q){return q.id===pickId})){pickId='';pickSel=''}draw()};
+ document.body.append(modal);backable(modal);updateReqBar();load()}
 
 // Notifications page (shown in the Android app): every saint sets notification/sound per type; admin also sets the alerts and spoken text.
 var NTYPES=[['parayan','Parayan','#C62828'],['katha','Katha','#A21C5B'],['pothiyatra','Aarti Niyam','#D4A017'],['padramani','Padramani','#E8780E'],['vastu','Vastu','#FFDC3C'],['sabha','Utsav','#E8589A'],['rasotsav','Rasotsav','#C0392B'],['pravachan','Pravachan','#7A5AF8'],['lunch','Meal','#8C8C8C'],['rest','Rest','#8C8C8C'],['outing','Outing','#2F8F6B'],['flight','Flight','#2BA3DF'],['car','Mandir shift','#3F67D6'],['other','Other','#2F6F6B']];
@@ -2585,6 +2630,76 @@ function enter(pass){
    if(c&&c.pass===pass&&c.res&&c.res.data){ME=c.res.saint_id||'mm';state=c.res.data;normState();autoTour();ui.base=JSON.stringify(state);var cr=c.res.role==='editor';ui.role=cr?'editor':'reader';ui.editTours=(cr&&Array.isArray(c.res.edit_tours))?c.res.edit_tours:null;ui.canEdit=cr&&(!scoped()||ui.editTours.length>0);ui.admin=!!c.res.admin;var dr2=ui.canEdit?readDraft(pass):null;if(dr2){state=dr2.state;normState();ui.dirty=1;ui.base=dr2.base;ui.waiting=true}ui.authed=true;ui.autoNow=true;ui.offline=true;ui.date=calClamp(today());render();return}
    ui.gateMsg='Could not open the program. Check your connection and try again.'}
   render()})}
+// ===== Join: a new phone asks the admin to let it in (no password, no link) =====
+var JOIN_KEY='joinReq',_joinTimer=0;
+function joinSaved(){try{var j=JSON.parse(localStorage.getItem(JOIN_KEY)||'null');if(j&&j.id&&j.secret&&j.until>Date.now())return j}catch(x){}try{localStorage.removeItem(JOIN_KEY)}catch(x){}return null}
+function joinClear(){clearTimeout(_joinTimer);_joinTimer=0;try{localStorage.removeItem(JOIN_KEY)}catch(x){}ui.join=null}
+function joinSecret(){var a=new Uint8Array(24);try{crypto.getRandomValues(a)}catch(x){for(var i=0;i<24;i++)a[i]=Math.floor(Math.random()*256)}return [].map.call(a,function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
+function joinLeft(until){var m=Math.max(0,Math.ceil((until-Date.now())/60000));return m<=1?'less than a minute':m+' minutes'}
+function joinStart(){
+ if(ui.join&&ui.join.phase==='asking')return;
+ ui.join={phase:'asking'};drawGate();
+ var secret=joinSecret();
+ devModel().then(function(md){
+  var nm='';try{nm=window.TourBridge&&TourBridge.deviceName?String(TourBridge.deviceName()||''):''}catch(x){}
+  var kind=devKind();
+  return rpc('device_request_create',{p_secret:secret,p_device:devId(),p_model:md,p_kind:kind,p_name:nm,p_info:md+' · '+(kind==='app'?'App':kind==='home'?'Home screen':'Website')}).then(function(r){
+   var until=Date.parse(r.expires_at)||Date.now()+600000;
+   try{localStorage.setItem(JOIN_KEY,JSON.stringify({id:r.id,secret:secret,code:r.code,until:until,model:md}))}catch(x){}
+   ui.join={phase:'waiting',code:r.code,until:until,model:md};drawGate();joinPoll();
+   try{fetch(SB_URL+'/functions/v1/notify-device-request',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({id:r.id})}).catch(function(){})}catch(x){}
+  })}).catch(function(e){var s=JSON.stringify(e||{});ui.join={phase:'error',msg:/too_many/.test(s)?'Too many phones are waiting right now. Please try again in a few minutes.':'Could not send the request. Check your connection and try again.'};drawGate()})}
+function joinPoll(){
+ clearTimeout(_joinTimer);var j=joinSaved();if(!j||ui.authed)return;
+ rpc('device_request_poll',{p_id:j.id,p_secret:j.secret}).then(function(r){
+  var s=r&&r.status;
+  if(s==='approved'&&r.passcode){joinClear();ui.viaLink=true;try{localStorage.setItem('guestLink',r.passcode)}catch(x){}enter(r.passcode);return}
+  if(s==='pending'){var e=document.getElementById('jt');if(e)e.textContent=joinLeft(j.until);_joinTimer=setTimeout(joinPoll,3000);return}
+  joinClear();ui.join={phase:s==='rejected'?'rejected':'expired'};drawGate()
+ }).catch(function(){_joinTimer=setTimeout(joinPoll,5000)})}
+function drawJoin(){
+ var r=document.getElementById('root');r.textContent='';var j=ui.join||{},p=j.phase;
+ function back(){joinClear();ui.gateMsg='';drawGate()}
+ var big=function(ic){return h('div',{style:'font-size:44px;text-align:center;line-height:1',text:ic})},
+  ttl=function(tx){return h('h1',{style:'margin:0;text-align:center',text:tx})},
+  sub=function(tx){return h('p',{class:'note',style:'margin:0;text-align:center',text:tx})},kids=[];
+ if(p==='asking'){kids=[big('📱'),ttl('Sending your request'),sub('Please wait')]}
+ else if(p==='waiting'){kids=[big('⏳'),ttl('Waiting for approval'),sub('મંજૂરીની રાહ જોવાય છે'),
+   h('p',{style:'margin:6px 0 0;text-align:center',text:(j.model||'This phone')+' asked to join. Tell the admin this code:'}),
+   sub('એડમિનને આ કોડ જણાવો'),
+   h('div',{style:'text-align:center'},h('span',{'aria-label':'Code '+j.code,style:'display:inline-block;font-size:48px;font-weight:700;letter-spacing:10px;padding:8px 14px 8px 24px;border:1px solid var(--line);border-radius:16px;background:var(--soft);color:var(--fg)',text:j.code||''})),
+   h('p',{class:'note',style:'margin:0;text-align:center'},'Keep this screen open. It expires in ',h('span',{id:'jt',text:joinLeft(j.until||0)}),'.'),
+   h('button',{class:'btn',type:'button',onclick:back,text:'Cancel'})]}
+ else if(p==='rejected'){kids=[big('✋'),ttl('The admin did not accept this phone'),sub('એડમિને આ ફોનને મંજૂરી આપી નથી'),h('button',{class:'btn pri',type:'button',onclick:back,text:'Back'})]}
+ else if(p==='expired'){kids=[big('⌛'),ttl('This request has expired'),sub('સમય પૂરો થયો. ફરી વિનંતી કરો.'),h('button',{class:'btn pri',type:'button',onclick:joinStart,text:'Ask again'}),h('button',{class:'btn',type:'button',onclick:back,text:'Back'})]}
+ else{kids=[big('⚠️'),ttl('Could not ask'),sub(j.msg||'Something went wrong.'),h('button',{class:'btn pri',type:'button',onclick:joinStart,text:'Try again'}),h('button',{class:'btn',type:'button',onclick:back,text:'Back'})]}
+ r.append(h('div',{class:'wrap'},h('div',{class:'form',style:'margin-top:12vh;text-align:center;padding-top:24px',role:'status'},kids)))}
+// ===== Join requests: the admin sees phones that are waiting =====
+ui.reqs=[];var _reqSeen={},_reqBusy=false;
+function reqPeopleOpen(){return !!document.querySelector('.modal[aria-label="People and links"]')}
+function reqPoll(){
+ if(!ui.authed||!ui.admin||_reqBusy||navigator.onLine===false||document.visibilityState!=='visible')return;
+ var pw=getPass();if(!pw)return;_reqBusy=true;
+ rpc('admin_list_requests',{p_passcode:pw}).then(function(list){
+  list=Array.isArray(list)?list:[];
+  var ids=function(a){return a.map(function(q){return q.id}).join()},fresh=list.filter(function(q){return !_reqSeen[q.id]});
+  list.forEach(function(q){_reqSeen[q.id]=1});
+  var changed=ids(list)!==ids(ui.reqs||[]);ui.reqs=list;
+  if(fresh.length){ui.reqHide=false;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
+  if(changed){updateReqBar();if(ui.onReqs)try{ui.onReqs()}catch(x){}}
+  if(/[?&]join=1/.test(location.search)){try{history.replaceState(null,'',location.pathname)}catch(x){}if(!reqPeopleOpen())openPeople()}
+ }).catch(function(){}).then(function(){_reqBusy=false})}
+function updateReqBar(){
+ var n=(ui.reqs||[]).length,old=document.getElementById('reqbar');
+ [].forEach.call(document.querySelectorAll('.stab'),function(b){b.classList.toggle('hasreq',n>0)});
+ if(!ui.admin||!ui.authed||!n||ui.reqHide||reqPeopleOpen()){if(old)old.remove();return}
+ var q=ui.reqs[0],more=n>1?' (+'+(n-1)+' more)':'';
+ var bar=h('div',{id:'reqbar',role:'alert',style:'position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:70;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--surface);color:var(--fg);border:1px solid var(--accent);border-left-width:6px;box-shadow:0 8px 24px rgba(0,0,0,.28)'},
+  h('span',{style:'font-size:22px',text:'📱'}),
+  h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:700',text:'New phone wants to join'+more}),h('div',{style:'font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap',text:'code '+q.code+' · '+(q.name||q.model||'A phone')})),
+  h('button',{class:'btn sm pri',type:'button',onclick:function(){ui.reqHide=true;updateReqBar();openPeople()}},'Review'),
+  h('button',{class:'btn sm',type:'button','aria-label':'Dismiss',onclick:function(){ui.reqHide=true;updateReqBar()}},'×'));
+ if(old)old.replaceWith(bar);else document.body.append(bar)}
 function drawGate(){
  var r=document.getElementById('root');r.textContent='';
  // A saved password is being checked: show the logo and greeting, not the password page.
@@ -2594,13 +2709,17 @@ function drawGate(){
    h('h1',{style:'margin:8px 0 0',text:'જય શ્રી સ્વામિનારાયણ'}),
    h('p',{class:'note',style:'margin:0',text:'Jay Shree Swaminarayan'})));
   return}
+ if(!getPass()&&!ui.join){var js=joinSaved();if(js){ui.join={phase:'waiting',code:js.code,until:js.until,model:js.model};setTimeout(joinPoll,0)}}
+ if(ui.join){drawJoin();return}
  var inp=h('input',{type:'password',id:'gp',autocomplete:'current-password',placeholder:'Password or your link'});
  var form=h('form',{class:'form',style:'margin-top:18vh',onsubmit:function(e){e.preventDefault();var v=inp.value.trim();if(v){var lk=/^https?:\/\//i.test(v)||v.indexOf('/')>-1;if(lk){var m=/[?&]g=([^&#]+)/.exec(v);v=(m?decodeURIComponent(m[1]):v.replace(/[?#].*$/,'').replace(/\/+$/,'').split('/').pop()).trim().toLowerCase();ui.viaLink=true;try{localStorage.setItem('guestLink',v)}catch(x){}}else ui.viaLink=false;enter(v)}}},
   h('h1',{text:'London Yatra'}),
   h('p',{class:'note',text:'Enter the password to open the program.'}),
   h('div',{class:'f'},h('label',{for:'gp',text:'Password'}),inp),
   ui.gateMsg?h('p',{class:'note',style:'color:#C62828',text:ui.gateMsg}):null,
-  h('button',{class:'btn pri',type:'submit',disabled:ui.busy,text:ui.busy?'Opening':'Open'}));
+  h('button',{class:'btn pri',type:'submit',disabled:ui.busy,text:ui.busy?'Opening':'Open'}),
+  h('button',{class:'btn',type:'button',onclick:joinStart,text:'Ask the admin to let me in'}),
+  h('p',{class:'note',style:'margin:0;text-align:center',text:'No password needed. The admin gets your request and accepts it. / એડમિનને મંજૂરી માટે વિનંતી કરો.'}));
  r.append(h('div',{class:'wrap'},form))}
 function save(){
  var pass=getPass();if(!pass||!ui.canEdit)return;
@@ -2616,7 +2735,7 @@ function fitRails(){[].slice.call(document.querySelectorAll('.ev.t-pravachan .ra
   while(hi-lo>.25){var mid=(lo+hi)/2;r.style.fontSize=mid+'px';if(r.scrollWidth>r.clientWidth+.5)hi=mid;else lo=mid}
   r.style.fontSize=lo+'px'})}
 window.addEventListener('resize',fitRails);
-var _render=render;render=function(){try{document.documentElement.lang=lang==='gu'?'gu':'en'}catch(x){}if(!ui.authed){drawGate();return}_render();if(ui.viewAs){var _rt=document.getElementById('root');if(_rt)_rt.insertBefore(vaBanner(),_rt.firstChild)}if(ui.canEdit&&ui.dirty>0&&!ui.saving)stashDraft();fitRails();requestAnimationFrame(fitRails)};
+var _render=render;render=function(){try{document.documentElement.lang=lang==='gu'?'gu':'en'}catch(x){}if(!ui.authed){drawGate();return}_render();if(ui.viewAs){var _rt=document.getElementById('root');if(_rt)_rt.insertBefore(vaBanner(),_rt.firstChild)}if(ui.canEdit&&ui.dirty>0&&!ui.saving)stashDraft();fitRails();requestAnimationFrame(fitRails);try{updateReqBar()}catch(x){}};
 ui.date=calClamp(today());
 (function(){var g='';try{g=(new URLSearchParams(location.search).get('g')||'').trim().toLowerCase()}catch(x){}
  if(g){ui.viaLink=true;setPass(g);try{localStorage.setItem('guestLink',g)}catch(x){}}
