@@ -561,7 +561,7 @@ body{
 .li:first-of-type{border-top:0}
 .li .a{font-weight:600}.li .b{color:var(--muted);font-size:13px}
 .fill{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.fill:first-of-type{border-top:0}
-:root[data-theme=dark]{color-scheme:dark;--bg:#16100b;--surface:#241911;--fg:#f5e6d0;--muted:#c3aa8e;--line:#4b3725;--accent:#e58b3a;--soft:#38281a;--now:#2f9e63}
+:root[data-theme=dark]{color-scheme:dark;--bg:#16100b;--surface:#241911;--fg:#f5e6d0;--muted:#c3aa8e;--line:#4b3725;--accent:#e58b3a;--soft:#38281a;--now:#2f9e63;--pbox:#2d2016;--pwhite:#241911}
 :root[data-theme=dark] body{background:radial-gradient(ellipse at top,rgba(190,110,30,.18),transparent 45%),var(--bg)}
 :root[data-theme=dark] .head{border-color:#5a4026;background:linear-gradient(135deg,#2a1c10,#33220f 55%,#241911);box-shadow:0 7px 24px rgba(0,0,0,.45)}
 :root[data-theme=dark] .head h1{color:#ffd9a3}
@@ -2263,7 +2263,7 @@ function openPeople(){
  function allTours(){return (state.tours||[]).filter(function(t){return tourStatus(t)!=='finished'}).sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0})}
  function sw(title,sub,on,fn){var t=h('button',{type:'button',role:'switch','aria-checked':on?'true':'false','aria-label':title,style:'all:unset;cursor:pointer;width:44px;height:26px;border-radius:99px;position:relative;flex:none;background:'+(on?'#1e7d3c':'#cdbfa8'),onclick:fn},h('span',{style:'position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;left:'+(on?'21px':'3px')}));
   return h('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:10px'},h('div',{style:'min-width:0'},h('b',{text:title}),sub?h('div',{class:'faint',style:'font-size:12px',text:sub}):null),t)}
- function chipSet(sel,fn){return h('div',{style:'display:flex;flex-wrap:wrap;gap:6px'},allTours().map(function(t){var on=sel.indexOf(t.id)>-1;return h('button',{type:'button','aria-pressed':on?'true':'false',style:'all:unset;cursor:pointer;font-size:12px;font-weight:600;border-radius:99px;padding:4px 10px;border:1px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent)':'#fff')+';color:'+(on?'#fff':'inherit'),onclick:function(){fn(t.id,!on)}},(on?'✓ ':'')+tn(t))}))}
+ function chipSet(sel,fn){return h('div',{style:'display:flex;flex-wrap:wrap;gap:6px'},allTours().map(function(t){var on=sel.indexOf(t.id)>-1;return h('button',{type:'button','aria-pressed':on?'true':'false',style:'all:unset;cursor:pointer;font-size:12px;font-weight:600;border-radius:99px;padding:4px 10px;border:1px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent)':'var(--pwhite,#fff)')+';color:'+(on?'#fff':'inherit'),onclick:function(){fn(t.id,!on)}},(on?'✓ ':'')+tn(t))}))}
  function devRow(d,me){var on=Date.now()-new Date(d.last_seen).getTime()<600000,kl=d.kind==='home'?'HOME SCREEN':'APP',tag=d.label||d.devname;
   return h('div',{style:'display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:9px 12px'+(d.removed?';opacity:.55':'')},
    h('span',{style:'width:30px;height:30px;border-radius:9px;background:var(--soft);display:grid;place-items:center;font-size:15px;flex:none',text:d.kind==='home'?'🏠':'📱'}),
@@ -2274,9 +2274,9 @@ function openPeople(){
     h('button',{class:'btn sm',type:'button',style:'color:var(--accent)',onclick:function(){if(confirm('Remove '+(d.model||'this phone')+'? It will be signed out and cannot open the app again with this link.'))devAct(d,'remove')}},'Remove'))}
  function perms(g,s){
   var tours=allTours(),ids=tours.map(function(t){return t.id}),edit=g.role==='editor';
-  var box=h('div',{style:'border-top:1px solid var(--line);padding:10px 12px;background:#FBF6EC;display:flex;flex-direction:column;gap:10px'});
+  var box=h('div',{style:'border-top:1px solid var(--line);padding:10px 12px;background:var(--pbox,#FBF6EC);display:flex;flex-direction:column;gap:10px'});
   function seg(l,v){var on=g.role===v;return h('button',{type:'button',style:'all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:9px;font-weight:700;font-size:13px;background:'+(on?'var(--accent)':'transparent')+';color:'+(on?'#fff':'var(--muted)'),onclick:function(){if(on)return;g.role=v;draw();rpc('admin_update_guest',{p_passcode:pass,p_id:g.id,p_blocked:null,p_role:v}).then(function(){load(true)}).catch(fail)}},l)}
-  box.append(h('div',{style:'display:flex;background:#fff;border:1px solid var(--line);border-radius:11px;padding:3px'},seg('Editor','editor'),seg('Reader','reader')));
+  box.append(h('div',{style:'display:flex;background:var(--pwhite,#fff);border:1px solid var(--line);border-radius:11px;padding:3px'},seg('Editor','editor'),seg('Reader','reader')));
   if(edit){
    var allT=!Array.isArray(g.edit_tours),cur=allT?ids.slice():g.edit_tours;
    box.append(sw('Can edit all tours','Includes tours you add later.',allT,function(){var v=allT?ids.slice():null;g.edit_tours=v;draw();rpc('admin_set_guest_tours',{p_passcode:pass,p_id:g.id,p_tours:v}).catch(fail)}));
