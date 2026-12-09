@@ -37,6 +37,39 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface public void openUrl(String u) {
       try { android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)); i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); } catch (Exception e) { }
     }
+    @JavascriptInterface public void installApk(final String u) {
+      new Thread(new Runnable() { public void run() {
+        try {
+          java.io.File dir = new java.io.File(c.getCacheDir(), "update"); dir.mkdirs();
+          java.io.File f = new java.io.File(dir, "tour-app.apk");
+          java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+          h.setInstanceFollowRedirects(true); h.setConnectTimeout(20000); h.setReadTimeout(30000);
+          int total = h.getContentLength();
+          java.io.InputStream in = h.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+          byte[] b = new byte[16384]; int n; long got = 0; int last = -1;
+          while ((n = in.read(b)) > 0) { out.write(b, 0, n); got += n;
+            int p = total > 0 ? (int) (got * 100 / total) : 0;
+            if (p != last && p < 100) { last = p; js("window.appDl&&appDl(" + p + ",'" + (got / 1048576) + " MB',false)"); } }
+          out.close(); in.close();
+          boolean can = Build.VERSION.SDK_INT < 26 || c.getPackageManager().canRequestPackageInstalls();
+          js("window.appDl&&appDl(100,'',false)");
+          if (!can) {
+            js("window.appDl&&appDl(100,'',true)");
+            android.content.Intent s = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + c.getPackageName())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(s); return;
+          }
+          android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", f);
+          android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+          i.setDataAndType(uri, "application/vnd.android.package-archive");
+          i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          c.startActivity(i);
+        } catch (Exception e) { js("window.appDl&&appDl(-1,'',false)"); }
+      } }).start();
+    }
+    static void js(final String code) {
+      final android.webkit.WebView w = web; if (w == null) return;
+      w.post(new Runnable() { public void run() { w.evaluateJavascript(code, null); } });
+    }
     @JavascriptInterface public void shareImage(String b64, String title) {
       try {
         byte[] d = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
