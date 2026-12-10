@@ -562,6 +562,18 @@ body{
 .li .a{font-weight:600}.li .b{color:var(--muted);font-size:13px}
 .fill{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.fill:first-of-type{border-top:0}
 :root[data-theme=dark]{color-scheme:dark;--bg:#16100b;--surface:#241911;--fg:#f5e6d0;--muted:#c3aa8e;--line:#4b3725;--accent:#e58b3a;--soft:#38281a;--now:#2f9e63;--pbox:#2d2016;--pwhite:#241911}
+.pbs{margin:10px 6px 0;display:flex;flex-direction:column;gap:5px}
+.pbm{display:flex;align-items:center;gap:8px;min-height:18px}
+.pbn{flex:0 0 34%;min-width:0;font-size:12px;font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbt{flex:1;height:6px;border-radius:9px;background:var(--soft);overflow:hidden}
+.pbt.s{height:4px}
+.pbt i{display:block;height:100%;border-radius:9px;transition:width .4s ease}
+.pbx{flex:0 0 auto;min-width:64px;text-align:right;font-size:11px;color:var(--muted)}
+.pbh{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:5px;box-sizing:border-box;width:100%}
+.pbh:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.pbtiny{display:flex;flex-direction:column;gap:3px}
+.pbtiny .pbt{flex:none}
+.pbc{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
 .stab.hasreq::after{content:'';position:absolute;top:0;right:0;width:13px;height:13px;border-radius:50%;background:#d93025;border:2px solid var(--surface)}
 :root[data-theme=dark] body{background:radial-gradient(ellipse at top,rgba(190,110,30,.18),transparent 45%),var(--bg)}
 :root[data-theme=dark] .head{border-color:#5a4026;background:linear-gradient(135deg,#2a1c10,#33220f 55%,#241911);box-shadow:0 7px 24px rgba(0,0,0,.45)}
@@ -1212,7 +1224,7 @@ function dayView(){
  // "Today" only appears on today; on any other day, tapping the day line jumps back to today
  root.append(h('div',{class:'nav',style:'justify-content:center'},
   isToday?h('span',{class:'btn',style:'pointer-events:none;font-weight:700',text:T('Today')+(dayN?' '+dg(dayN):'')}):h('button',{class:'btn',type:'button',style:'font-weight:700',title:lang==='gu'?'આજે જવા ટૅપ કરો':'Tap to go to today',text:dayTxt||(lang==='gu'?'આજે':'Today'),onclick:goToday})));
- if(pr){var gu0=lang==='gu';root.append(h('div',{},h('div',{class:'pbar',role:'progressbar','aria-valuemin':'0','aria-valuemax':'100','aria-valuenow':String(pr.pct)},h('i',{style:'width:'+(pr.k/pr.n*100)+'%'})),
+ if(selTours().length>=2){var pbx=progBars(d);if(pbx)root.append(pbx)}else if(pr){var gu0=lang==='gu';root.append(h('div',{},h('div',{class:'pbar',role:'progressbar','aria-valuemin':'0','aria-valuemax':'100','aria-valuenow':String(pr.pct)},h('i',{style:'width:'+(pr.k/pr.n*100)+'%'})),
   h('div',{class:'ptxt'},h('span',{text:dg(pr.pct)+'%'}),h('span',{text:pr.last?(gu0?'છેલ્લો દિવસ':'Last day — on the way'):pr.left>0?dg(pr.left)+(gu0?' દિવસ બાકી':(pr.left===1?' day left':' days left')):(gu0?'યાત્રા પૂર્ણ \u{1F64F}':'Trip complete \u{1F64F}')}))))}
  var tsel=curTour();
  if(tsel&&(d<tsel.start||d>tsel.end))root.append(h('p',{class:'note',style:'margin:0;text-align:center',text:lang==='gu'?'આ તારીખ આ યાત્રાની બહાર છે':'This date is outside the tour'}));
@@ -2420,6 +2432,33 @@ function revealEv(e){
  if(!e||!evVis(e)||dayAll(e.date).some(function(x){return x.id===e.id}))return;
  var tid=ownerTour(e);
  if(tid&&!selIdsHas(tid)&&visT().some(function(x){return x.id===tid}))pickTour(tid)}
+// ===== Progress bars: one thin line per selected tour (tours with no timeline, like Gurukul, get none) =====
+var PB_COL=[['#e8a33d','#c8661b'],['#3fb8a5','#1f7f70'],['#b48be0','#7a4fb0'],['#e57373','#b53a3a'],['#6aa8e8','#2f6fb5']];
+function progOne(a,z,d){
+ if(!a||!z||d<a||d>z)return null;
+ var n=diff(a,z)+1,k=diff(a,d)+1,t0=today(),kt=t0<a?0:t0>z?n:diff(a,t0)+1,lastOn=false;
+ if(t0===z){var nmz=new Date().getHours()*60+new Date().getMinutes(),le=0;evsOnView(z).forEach(function(e){var q=dt(e),s0=toMin(q.start),e0=q.end?toMin(q.end):(s0!=null?s0+90:null);if(s0!=null&&e0!=null&&e0<=s0)e0+=1440;if(e0!=null&&e0>le)le=e0});if(nmz<le){lastOn=true;kt=n-1+nmz/le}}
+ return {k:kt,n:n,left:n-k,last:lastOn,pct:Math.min(lastOn?99:100,Math.round(kt/n*100))}}
+function progBars(d){
+ var gu=lang==='gu',list=[];
+ selTours().forEach(function(t){if(t.private)return;var p=progOne(t.start,t.end,d);if(p)list.push({t:t,p:p,c:PB_COL[Math.max(0,(state.tours||[]).indexOf(t))%PB_COL.length]})});
+ if(!list.length)return null;
+ list.sort(function(a,b){return a.t.start<b.t.start?-1:a.t.start>b.t.start?1:0});
+ var small=list.length>3,fill=function(x){return 'width:'+(x.p.k/x.p.n*100)+'%;background:linear-gradient(90deg,'+x.c[0]+','+x.c[1]+')'};
+ function txt(x){var p=x.p;return dg(p.pct)+'% · '+(p.last?(gu?'છેલ્લો દિવસ':'last day'):p.left>0?dg(p.left)+(gu?' દિ':'d'):'✓')}
+ function row(x){return h('div',{class:'pbm'},h('span',{class:'pbn',text:gu&&x.t.nameGu?x.t.nameGu:x.t.name}),
+  h('div',{class:'pbt',role:'progressbar','aria-label':x.t.name,'aria-valuemin':'0','aria-valuemax':'100','aria-valuenow':String(x.p.pct)},h('i',{style:fill(x)})),h('span',{class:'pbx',text:txt(x)}))}
+ function build(){
+  var box=h('div',{class:'pbs'});
+  if(!small){list.forEach(function(x){box.append(row(x))});return box}
+  var open=!!ui.pbOpen,lefts=list.map(function(x){return x.p.left}).filter(function(v){return v>0}),lo=lefts.length?Math.min.apply(null,lefts):0,hi=lefts.length?Math.max.apply(null,lefts):0;
+  box.append(h('button',{type:'button',class:'pbh','aria-expanded':open?'true':'false',onclick:function(){ui.pbOpen=!open;box.replaceWith(build())}},
+   h('div',{class:'pbtiny'},list.map(function(x){return h('div',{class:'pbt s'},h('i',{style:fill(x)}))})),
+   h('div',{class:'pbc'},h('span',{text:dg(list.length)+(gu?' યાત્રા · વિગત માટે ટૅપ કરો':' tours · tap for details')}),
+    h('span',{text:(lo?dg(lo)+(hi!==lo?'–'+dg(hi):'')+(gu?' દિવસ બાકી':' days left')+' ':'')+(open?'▴':'▾')}))));
+  if(open)list.forEach(function(x){box.append(row(x))});
+  return box}
+ return build()}
 function appOpenEv(){var id='';try{id=window.TourBridge&&TourBridge.takeOpen?TourBridge.takeOpen():''}catch(x){}if(!id)return;if(id==='join'){ui.wantJoin=true;reqPoll();return}var e=((state&&state.events)||[]).filter(function(x){return x.id===id})[0];if(!e)return;try{revealEv(e)}catch(x){}goDay(e.date);setTimeout(function(){var el=document.querySelector('[data-eid="'+id+'"]');if(el)el.scrollIntoView({block:'center',behavior:'smooth'})},400)}
 setTimeout(appOpenEv,2500);setTimeout(appOpenEv,6000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(appOpenEv,300)});
 
