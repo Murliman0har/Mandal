@@ -1354,6 +1354,7 @@ function planDetail(t){
   root.append(sb);
   if(open==='roles')root.append(h('div',{class:'tpanel'},rows.map(function(o){var i=o.i,tags=rl[i].slice().sort(function(x,y){var a=roleIx(x),b=roleIx(y);return (a<0?99:a)-(b<0?99:b)});
    return h('div',{class:'kr'+(i===ME?' me':'')},av(i),h('div',{},h('b',{text:nm(i)}),h('div',{style:'display:flex;flex-wrap:wrap;gap:5px'},tags.map(function(k,j){var x=roleIx(k);return h('span',{class:'pill p'+((x<0?j+ROLES.length:x)%4),text:roleLabel(k)})}))),i===ME?h('span',{class:'kme',text:gu?'હું':'Me'}):null)})))}
+ var gu2=lang==='gu',visits={};t.stays.slice().sort(function(a,b){return a.start<b.start?-1:1}).forEach(function(x){if(x.start===x.end||x.place==='India')return;var k=nrm(x.place),v=visits[k]=visits[k]||{place:x.place,days:0,list:[]};v.days+=diff(x.start,x.end)+1;v.list.push(x.id)});
  t.stays.forEach(function(s){
   var n=diff(s.start,s.end)+1,seen={},tags=[];
   state.events.forEach(function(e){if(['parayan','katha','pothiyatra','padramani','vastu','outing','sabha','rasotsav','pravachan'].indexOf(e.type)>-1&&e.date<=s.end&&(e.endDate||e.date)>=s.start&&(nrm(e.place)===nrm(s.place)||(!state.stays.some(function(x){return nrm(x.place)===nrm(e.place)})&&(stayFor(e.type==='parayan'?serStart(e):e.date)||{}).id===s.id))){var dd=e.date<s.start?s.start:e.date;if(!seen[e.type]||dd<seen[e.type])seen[e.type]=dd}});
@@ -1363,9 +1364,14 @@ function planDetail(t){
     t.private?null:h('div',{class:'dtile'},h('i',{text:fmt(s.start,{month:'short'})}),h('b',{text:dg(+s.start.slice(8))}),s.start!==s.end?h('span',{text:'\u2192 '+dg(+s.end.slice(8))+' '+fmt(s.end,{month:'short'})+(s.end.slice(0,4)!==s.start.slice(0,4)?' '+dg(s.end.slice(2,4)):'')}):h('span',{text:'\u00a0'})),
     h('div',{class:'sb'},
     h('div',{class:'n',text:trPlace(s.place)}),t.private?null:h('div',{class:'days',text:s.start===s.end?T('Travel'):(lang==='gu'?dg(n)+' દિવસ':n+' days')}),
-    h('div',{class:'d',text:s.region?trPlace(s.region):''}),h('span'),
+    h('div',{class:'d',text:s.region?trPlace(s.region):''}),(function(){var v=visits[nrm(s.place)];if(t.private||!v||v.list.length<2||v.list.indexOf(s.id)<0)return h('span');return h('div',{class:'d',style:'text-align:right;font-size:12px;line-height:1.35'},(gu2?'કુલ ':'Total ')+(gu2?dg(v.days)+' દિવસ':v.days+' days'),h('br'),gu2?'મુલાકાત '+dg(v.list.indexOf(s.id)+1)+'/'+dg(v.list.length):'Visit '+(v.list.indexOf(s.id)+1)+' of '+v.list.length)})(),
     tags.length?h('div',{class:'tags'},tags):null)),
    (ui.canEdit&&canEditTour(t))?h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){openStay(t,s)}},'Edit mandir')):null))});
+ var vl=Object.keys(visits).map(function(k){return visits[k]});
+ if(!t.private&&vl.length)root.append(h('div',{style:'background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px'},
+  h('div',{class:'faint',style:'font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px',text:gu2?'દરેક મંદિરને આપેલા દિવસો':'Days given to each mandir'}),
+  vl.map(function(v,i){return h('div',{style:'display:flex;justify-content:space-between;gap:10px;padding:6px 0;'+(i?'border-top:1px solid var(--line)':'')},h('span',{},trPlace(v.place),v.list.length>1?h('small',{class:'faint',style:'margin-left:6px',text:gu2?dg(v.list.length)+' મુલાકાત':v.list.length+' visits'}):null),h('b',{text:gu2?dg(v.days)+' દિવસ':v.days+' days'}))}),
+  h('div',{style:'display:flex;justify-content:space-between;padding:7px 0 0;margin-top:2px;border-top:2px solid var(--line);font-weight:700'},h('span',{text:gu2?'કુલ':'Total'}),h('span',{text:gu2?dg(vl.reduce(function(a,v){return a+v.days},0))+' દિવસ':vl.reduce(function(a,v){return a+v.days},0)+' days'}))));
  return root}
 function delIcon(btn){btn.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';return btn}
 function openTour(t){
