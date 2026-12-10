@@ -1496,6 +1496,10 @@ function openStay(t,s){
    var aw=awayOn(t,q.start),own=(t.saints||[]).filter(function(i){return !aw[i]});
    var e=ex||{id:'e'+Date.now()+'sh',type:'car',title:'',endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag,saints:own};
    e.date=q.start;e.start=L;e.end=A||'';e.from=fromP;e.to=q.place;e.place=q.place;e.tour=t.id;e.title=(fromP?fromP+' to ':'')+q.place;if(!ex)state.events.push(e)})();
+  // The shift leaving this mandir belongs to the next mandir: its From follows the mandir chosen here (its To and location stay the mandir it goes to).
+  (function(){var nx=t.stays.filter(function(x){return x.id!==q.id&&x.start>q.start}).sort(function(a,b){return a.start<b.start?-1:1})[0];if(!nx)return;
+   var sh=state.events.filter(function(x){return x.auto===nx.id+':shift'})[0];if(!sh)return;
+   sh.from=q.place;sh.to=nx.place;sh.place=nx.place;sh.title=q.place+' to '+nx.place})();
   syncStays();ui.dirty++;modal.remove();render()}},
   h('div',{class:'row',style:'align-items:center;gap:10px'},isNew?null:delBtn,h('h2',{style:'margin:0',text:isNew?'Add mandir':'Edit mandir'})),
   placeF,field('region','Region (optional)','text',q.region),field('cardText','Text on the top card (optional)','text',q.cardText),
