@@ -1497,6 +1497,7 @@ function openStay(t,s){
  var ovrCk=h('input',{type:'checkbox'}),oddDays=0;
  // Per visit: untick to show no Aarti Niyam (or no Katha) for this visit only.
  var aCk=h('input',{type:'checkbox',checked:!q.noAarti}),kCk=h('input',{type:'checkbox',checked:!q.noKatha});
+ var allCk=h('input',{type:'checkbox'});
  var GR={a:['aS','aE','a2S','a2E'],k:['kS','kE','k2S','k2E']};
  function dis(){[['a',aCk],['k',kCk]].forEach(function(r){GR[r[0]].forEach(function(i){if(F[i]){F[i].disabled=!r[1].checked;F[i].style.opacity=r[1].checked?'':'.45'}})})}
  function refill(g){var ck=g==='a'?aCk:kCk;dis();if(!ck.checked)return;if(GR[g].some(function(i){return F[i]&&F[i].value}))return;
@@ -1540,7 +1541,7 @@ function openStay(t,s){
   if(aCk.checked)delete q.noAarti;else q.noAarti=true;if(kCk.checked)delete q.noKatha;else q.noKatha=true;
   syncDaily('pothiyatra',aCk.checked?F.aS.value:'',F.aE.value);syncDaily('pothiyatra',aCk.checked?F.a2S.value:'',F.a2E.value,'2');syncDaily('katha',kCk.checked?F.kS.value:'',F.kE.value);syncDaily('katha',kCk.checked?F.k2S.value:'',F.k2E.value,'2');
   // Same mandir, same times: every other visit to this mandir in this tour gets these times. A time you clear is removed from them too; an empty box on a visit that never had times changes nothing.
-  [['pothiyatra','',F.aS,F.aE,ini.a],['pothiyatra','2',F.a2S,F.a2E,ini.a2],['katha','',F.kS,F.kE,ini.k],['katha','2',F.k2S,F.k2E,ini.k2]].forEach(function(r){var st0=r[2].value;if(!st0&&!r[4])return;if(r[0]==='pothiyatra'?q.noAarti:q.noKatha)return;
+  [['pothiyatra','',F.aS,F.aE,ini.a],['pothiyatra','2',F.a2S,F.a2E,ini.a2],['katha','',F.kS,F.kE,ini.k],['katha','2',F.k2S,F.k2E,ini.k2]].forEach(function(r){var st0=r[2].value;if(!allCk.checked||(!st0&&!r[4]))return;if(r[0]==='pothiyatra'?q.noAarti:q.noKatha)return;
    t.stays.forEach(function(x){if(x.id===q.id||nrm(x.place)!==nrm(q.place)||(r[0]==='pothiyatra'?x.noAarti:x.noKatha))return;applyDaily(t,x,r[0],st0,r[3].value,r[1],ovr)})});
   // Mandir shift from the previous mandir of this tour to this one, on the From date.
   (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A=F.shA.value;if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
@@ -1565,7 +1566,8 @@ function openStay(t,s){
   h('div',{class:'f'},h('span',{class:'lab',text:'Daily programs'}),h('p',{class:'note',style:'margin:0',text:'Set a time to add that program on every day of this stay, morning and evening. Clear a start time to remove it from all days.'})),
   h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:700'},aCk,'Show Aarti Niyam for this visit'),
   h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:700'},kCk,'Show Katha for this visit'),
-  h('p',{class:'note',style:'margin:0',text:'Untick one to show none of it for this visit only. Other visits to this mandir keep their times.'}),
+  h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:700'},allCk,'Apply these times to all visits of this mandir'),
+  h('p',{class:'note',style:'margin:0',text:'Untick Aarti or Katha to show none of it for this visit only. Times you change here apply to this visit only, unless you tick the box above to change every visit to this mandir in this tour.'}),
   h('b',{text:'Morning (AM)'}),
   h('div',{class:'two'},field('aS','Aarti Niyam start','time',autoVal('pothiyatra','start')),field('aE','Aarti Niyam end','time',autoVal('pothiyatra','end'))),
   h('div',{class:'two'},field('kS','Katha start','time',autoVal('katha','start')),field('kE','Katha end','time',autoVal('katha','end'))),
