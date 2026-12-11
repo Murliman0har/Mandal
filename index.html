@@ -1439,7 +1439,10 @@ function openTour(t){
   var rr={};Object.keys(rSel).forEach(function(i){if(tk.indexOf(i)>-1&&rSel[i].length)rr[i]=ROLES.map(function(r){return r[0]}).filter(function(k){return rSel[i].indexOf(k)>-1}).concat(rSel[i].filter(function(k){return roleIx(k)<0}))});q.roles=rr;
   function firstOf(k){return Object.keys(rr).filter(function(i){return rr[i].indexOf(k)>-1})}
   q.mahant=firstOf('mahant')[0]||'';q.bhandari=firstOf('bhandari')[0]||'';q.kothari=firstOf('kothari')[0]||'';q.vaktas=firstOf('vakta');
-  state.tours=state.tours||[];var i=state.tours.findIndex(function(y){return y.id===q.id});if(i>-1)state.tours[i]=q;else{state.tours.push(q);if(scoped()&&ui.editTours.indexOf(q.id)<0){ui.editTours=ui.editTours.concat([q.id]);ui.canEdit=true}};
+  state.tours=state.tours||[];var i=state.tours.findIndex(function(y){return y.id===q.id}),oldT=i>-1?state.tours[i]:null;if(i>-1)state.tours[i]=q;else{state.tours.push(q);if(scoped()&&ui.editTours.indexOf(q.id)<0){ui.editTours=ui.editTours.concat([q.id]);ui.canEdit=true}};
+  // Mandir shifts and daily Aarti / Katha made by the app follow the tour's saints when you change them. An event whose saints you edited by hand is left alone.
+  if(oldT)state.events.forEach(function(e){if(e.tour!==q.id||!e.auto)return;var own=function(tt){var aw=awayOn(tt,e.date);return (tt.saints||[]).filter(function(z){return !aw[z]})},was=own(oldT),cur=e.saints||[];
+   if(was.length===cur.length&&was.every(function(z){return cur.indexOf(z)>-1}))e.saints=own(q)});
   syncStays();ui.dirty++;ui.tourOpen=q.id;modal.remove();render()}},
   h('div',{class:'row',style:'align-items:center;gap:10px'},isNew?null:delBtn,h('h2',{style:'margin:0',text:isNew?'Add tour':'Edit tour'})),
   field('name','Tour name','text',q.name),
