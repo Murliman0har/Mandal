@@ -1495,6 +1495,14 @@ function openStay(t,s){
  function timesOf(sid,ty,k,sl){var l=state.events.filter(function(x){return x.auto===sid+':'+ty+(sl||'')}).sort(function(a,b){return a.date<b.date?-1:1});return modeVal(l,k)}
  var filled=false,ovr=false;
  var ovrCk=h('input',{type:'checkbox'}),oddDays=0;
+ // Per visit: untick to show no Aarti Niyam (or no Katha) for this visit only.
+ var aCk=h('input',{type:'checkbox',checked:!q.noAarti}),kCk=h('input',{type:'checkbox',checked:!q.noKatha});
+ var GR={a:['aS','aE','a2S','a2E'],k:['kS','kE','k2S','k2E']};
+ function dis(){[['a',aCk],['k',kCk]].forEach(function(r){GR[r[0]].forEach(function(i){if(F[i]){F[i].disabled=!r[1].checked;F[i].style.opacity=r[1].checked?'':'.45'}})})}
+ function refill(g){var ck=g==='a'?aCk:kCk;dis();if(!ck.checked)return;if(GR[g].some(function(i){return F[i]&&F[i].value}))return;
+  var src=null;t.stays.forEach(function(x){if(x.id!==q.id&&nrm(x.place)===nrm(F.place.value)&&state.events.some(function(e){return e.auto&&e.auto.indexOf(x.id+':')===0})&&(!src||x.start>src.start))src=x});if(!src)return;
+  [['aS','pothiyatra','start',''],['aE','pothiyatra','end',''],['a2S','pothiyatra','start','2'],['a2E','pothiyatra','end','2'],['kS','katha','start',''],['kE','katha','end',''],['k2S','katha','start','2'],['k2E','katha','end','2']].forEach(function(r){if(GR[g].indexOf(r[0])>-1&&F[r[0]])F[r[0]].value=timesOf(src.id,r[1],r[2],r[3])})}
+ aCk.addEventListener('change',function(){refill('a')});kCk.addEventListener('change',function(){refill('k')});
  [['pothiyatra',''],['pothiyatra','2'],['katha',''],['katha','2']].forEach(function(r){var l=autoOf(r[0],r[1]),us0=modeVal(l,'start'),ue0=modeVal(l,'end');l.forEach(function(x){if((x.start||'')!==us0||(x.end||'')!==ue0)oddDays++})});
  function fillTimes(place){var src=null;t.stays.forEach(function(x){if(x.id!==q.id&&nrm(x.place)===nrm(place)&&state.events.some(function(e){return e.auto&&e.auto.indexOf(x.id+':')===0})&&(!src||x.start>src.start))src=x});
   var ids=['aS','aE','kS','kE','a2S','a2E','k2S','k2E'];
@@ -1529,10 +1537,11 @@ function openStay(t,s){
     if(pv0){pv0.end=addDays(pv0.end,dS);if(pv0.end<pv0.start){pv0.end=pv0.start;tight=pv0.place}moved.push(pv0)}}}
   ovr=!isNew&&ovrCk.checked;
   var ini={a:autoVal('pothiyatra','start'),a2:autoVal('pothiyatra','start','2'),k:autoVal('katha','start'),k2:autoVal('katha','start','2')};
-  syncDaily('pothiyatra',F.aS.value,F.aE.value);syncDaily('pothiyatra',F.a2S.value,F.a2E.value,'2');syncDaily('katha',F.kS.value,F.kE.value);syncDaily('katha',F.k2S.value,F.k2E.value,'2');
+  if(aCk.checked)delete q.noAarti;else q.noAarti=true;if(kCk.checked)delete q.noKatha;else q.noKatha=true;
+  syncDaily('pothiyatra',aCk.checked?F.aS.value:'',F.aE.value);syncDaily('pothiyatra',aCk.checked?F.a2S.value:'',F.a2E.value,'2');syncDaily('katha',kCk.checked?F.kS.value:'',F.kE.value);syncDaily('katha',kCk.checked?F.k2S.value:'',F.k2E.value,'2');
   // Same mandir, same times: every other visit to this mandir in this tour gets these times. A time you clear is removed from them too; an empty box on a visit that never had times changes nothing.
-  [['pothiyatra','',F.aS,F.aE,ini.a],['pothiyatra','2',F.a2S,F.a2E,ini.a2],['katha','',F.kS,F.kE,ini.k],['katha','2',F.k2S,F.k2E,ini.k2]].forEach(function(r){var st0=r[2].value;if(!st0&&!r[4])return;
-   t.stays.forEach(function(x){if(x.id===q.id||nrm(x.place)!==nrm(q.place))return;applyDaily(t,x,r[0],st0,r[3].value,r[1],ovr)})});
+  [['pothiyatra','',F.aS,F.aE,ini.a],['pothiyatra','2',F.a2S,F.a2E,ini.a2],['katha','',F.kS,F.kE,ini.k],['katha','2',F.k2S,F.k2E,ini.k2]].forEach(function(r){var st0=r[2].value;if(!st0&&!r[4])return;if(r[0]==='pothiyatra'?q.noAarti:q.noKatha)return;
+   t.stays.forEach(function(x){if(x.id===q.id||nrm(x.place)!==nrm(q.place)||(r[0]==='pothiyatra'?x.noAarti:x.noKatha))return;applyDaily(t,x,r[0],st0,r[3].value,r[1],ovr)})});
   // Mandir shift from the previous mandir of this tour to this one, on the From date.
   (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A=F.shA.value;if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
    var prev=t.stays.filter(function(x){return x.id!==q.id&&x.start<q.start}).sort(function(a,b){return a.start<b.start?1:-1})[0],fromP=prev?prev.place:'';
@@ -1554,6 +1563,9 @@ function openStay(t,s){
   h('div',{class:'f'},h('span',{class:'lab',text:'Mandir shift (arriving here)'}),h('p',{class:'note',style:'margin:0',text:'Set the time of leaving the previous mandir and arriving here. It is added as a Mandir shift on the last day of the previous mandir, the day you leave. Clear the leaving time to remove it.'})),
   h('div',{class:'two'},field('shL','Leave previous mandir','time',(shEv()||{}).start||''),field('shA','Arrive here','time',(shEv()||{}).end||'')),
   h('div',{class:'f'},h('span',{class:'lab',text:'Daily programs'}),h('p',{class:'note',style:'margin:0',text:'Set a time to add that program on every day of this stay, morning and evening. Clear a start time to remove it from all days.'})),
+  h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:700'},aCk,'Show Aarti Niyam for this visit'),
+  h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:700'},kCk,'Show Katha for this visit'),
+  h('p',{class:'note',style:'margin:0',text:'Untick one to show none of it for this visit only. Other visits to this mandir keep their times.'}),
   h('b',{text:'Morning (AM)'}),
   h('div',{class:'two'},field('aS','Aarti Niyam start','time',autoVal('pothiyatra','start')),field('aE','Aarti Niyam end','time',autoVal('pothiyatra','end'))),
   h('div',{class:'two'},field('kS','Katha start','time',autoVal('katha','start')),field('kE','Katha end','time',autoVal('katha','end'))),
@@ -1562,7 +1574,7 @@ function openStay(t,s){
   h('div',{class:'two'},field('k2S','Katha start','time',autoVal('katha','start','2')),field('k2E','Katha end','time',autoVal('katha','end','2'))),
   (!isNew&&oddDays)?h('label',{style:'display:flex;gap:8px;align-items:flex-start;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px'},ovrCk,'Apply these times to every day, including '+oddDays+' program'+(oddDays===1?'':'s')+' I changed by hand'):null,
   h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel'))));
- modal.append(form);document.body.append(modal);backable(modal);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
+ modal.append(form);dis();document.body.append(modal);backable(modal);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
 
 var SUMORDER=['parayan','katha','padramani','vastu','sabha','rasotsav','pravachan','outing','flight','car','other'];
 function rangeLabel(e){return e.endDate&&e.endDate!==e.date?fmt(e.date)+' – '+fmt(e.endDate):fmt(e.date)}
