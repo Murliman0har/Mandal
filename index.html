@@ -1278,6 +1278,13 @@ function dayView(){
    (st&&ui.canEdit&&!scoped()&&canEditDate(d))?h('div',{class:'row',style:'margin-top:6px'},(function(){var ot=viewTours().filter(function(t){return(t.stays||[]).some(function(x){return x.id===st.id})})[0];return ot&&canEditTour(ot)?h('button',{class:'btn sm',type:'button',style:'font-weight:700',onclick:function(){openStay(ot,st)}},lang==='gu'?'ફેરફાર':'Edit'):null})(),h('button',{class:'btn sm',type:'button','aria-label':'Change where saints are',title:'Change where saints are',onclick:function(){openWhere(d,null)}},lang==='gu'?'કેટલાક સંતો અન્યત્ર':'Some saints elsewhere'),whereOn(d).map(function(w){return h('button',{class:'btn sm',type:'button',onclick:function(){openWhere(d,w)}},'Edit · '+trPlace(w.place)+' ('+(w.saints||[]).length+')')})):null));}
 
  if(shiftFrom&&!evs.some(function(e){return e.type==='car'}))evs.unshift({id:'shift-'+d,type:'car',date:d,from:shiftFrom.place,to:shiftFrom&&stayFor(d)?stayFor(d).place:'',place:stayFor(d)?stayFor(d).place:'',title:'',saints:[],virtual:true});
+ // Shift day: the mandir we leave keeps its Aarti / Katha only until the shift time; the next mandir shows its own from the arrival time (nothing if it has none set).
+ (function(){var ce=evs.find(function(e){return e.type==='car'&&/:shift$/.test(e.auto||'')&&toMin(dt(e).start)!=null});if(!ce)return;
+  var ot=visT().find(function(x){return x.id===ce.tour}),ss=ot?(ot.stays||[]).slice().sort(function(a,b){return a.start<b.start?-1:1}):[],bi=ss.findIndex(function(x){return ce.auto===x.id+':shift'});if(bi<1)return;
+  var A=ss[bi-1],B=ss[bi],leave=toMin(dt(ce).start),arr=dt(ce).end?toMin(dt(ce).end):leave,isDaily=function(e){return e.type==='pothiyatra'||e.type==='katha'},tag=function(e,x){return (e.auto||'').indexOf(x.id+':')===0};
+  evs=evs.filter(function(e){if(!isDaily(e)||e.virtual)return true;var m=toMin(dt(e).start);if(m==null)return true;if(tag(e,A))return m<leave;if(tag(e,B))return m>=arr;return true});
+  if(!evs.some(function(e){return isDaily(e)&&tag(e,B)})){var add=state.events.filter(function(e){return isDaily(e)&&tag(e,B)&&e.date===B.start&&toMin(e.start)!=null&&toMin(e.start)>=arr});
+   add.forEach(function(e){evs.push(Object.assign({},e,{id:'v'+d+e.id,date:d,place:B.place,virtual:true,endDate:''}))});evs.sort(function(a,b){return sortKey(a)-sortKey(b)})}})();
  var now=new Date(),nm=now.getHours()*60+now.getMinutes(),isToday=d===today(),nowIds={},nextId=null;
  var isYest=d===addDays(today(),-1);if(isToday){evs.forEach(function(e){if(carry[e.id]){nowIds[e.id]=1;return}var q2=dt(e),s=toMin(q2.start);if(s==null)return;var en=q2.end?toMin(q2.end):s+90;if(en<=s)en+=1440;if(s<=nm&&nm<en)nowIds[e.id]=1;else if(s>nm&&!nextId)nextId=e.id});}else if(isYest){evs.forEach(function(e){var q2=dt(e),s=toMin(q2.start),en=q2.end?toMin(q2.end):null;if(s==null||en==null||e.endDate)return;if(en<=s&&nm<en)nowIds[e.id]=1});}
  if(!evs.length&&!adays.length)root.append(h('div',{class:'empty',text:ui.canEdit?T('Nothing planned for this day. Use Add event below.'):T('Nothing planned for this day yet.')}));
@@ -1456,6 +1463,16 @@ function resyncDays(t,st){var tags={};state.events.forEach(function(x){if(x.auto
   Object.keys(keep).forEach(function(d){if(have[d])return;
    state.events.push({id:'e'+base+'r'+ty.charAt(0)+(k++),type:ty,title:'',date:d,endDate:'',start:us,end:ue,place:st.place,tour:t.id,saints:(function(){var aw=awayOn(t,d),own=(t.saints||[]).filter(function(i){return !aw[i]});return own.length?own:saintsOn(d).map(function(z){return z.id})})(),vakta:'',shastra:'',portion:'',session:'',car:'',from:'',to:'',driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag})});
   state.events.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0})})}
+// Put one set of daily Aarti Niyam / Katha times (slot sl: '' morning, '2' evening) on every day of a mandir visit.
+function applyDaily(t,x,ty,st,en,sl,ovr){var tag=x.id+':'+ty+(sl||''),n=diff(x.start,x.end)+1,days=[],i,have={},list=state.events.filter(function(e){return e.auto===tag});
+ if(!st){state.events=state.events.filter(function(e){return e.auto!==tag});return}
+ for(i=0;i<n;i++)days.push(addDays(x.start,i));
+ list.forEach(function(e){have[e.date]=e});var keep={};days.forEach(function(d){keep[d]=1});
+ var us=modeVal(list,'start'),ue=modeVal(list,'end'),base=Date.now(),k=0;
+ state.events=state.events.filter(function(e){return e.auto!==tag||keep[e.date]});
+ days.forEach(function(d){var e=have[d];if(e){if(ovr||(e.start===us&&e.end===ue)){e.start=st;e.end=en}e.place=x.place}
+  else state.events.push({id:'e'+base+'p'+ty.charAt(0)+(sl||'')+(k++),type:ty,title:'',date:d,endDate:'',start:st,end:en,place:x.place,tour:t.id,saints:(function(){var aw=awayOn(t,d),own=(t.saints||[]).filter(function(i){return !aw[i]});return own.length?own:saintsOn(d).map(function(z){return z.id})})(),vakta:'',shastra:'',portion:'',session:'',car:'',from:'',to:'',driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag})});
+ state.events.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0})}
 function openStay(t,s){
  var isNew=!s,last=t.stays.length?t.stays[t.stays.length-1].end:'';
  var q=s?JSON.parse(JSON.stringify(s)):{id:'s'+Date.now(),place:'',region:'',start:last?addDays(last,1):t.start,end:last?addDays(last,1):t.start};
@@ -1511,7 +1528,11 @@ function openStay(t,s){
    if(dS){var pv0=t.stays.filter(function(x){return x.id!==q.id&&(x.end===addDays(s.start,-1)||x.end===s.start)})[0];
     if(pv0){pv0.end=addDays(pv0.end,dS);if(pv0.end<pv0.start){pv0.end=pv0.start;tight=pv0.place}moved.push(pv0)}}}
   ovr=!isNew&&ovrCk.checked;
+  var ini={a:autoVal('pothiyatra','start'),a2:autoVal('pothiyatra','start','2'),k:autoVal('katha','start'),k2:autoVal('katha','start','2')};
   syncDaily('pothiyatra',F.aS.value,F.aE.value);syncDaily('pothiyatra',F.a2S.value,F.a2E.value,'2');syncDaily('katha',F.kS.value,F.kE.value);syncDaily('katha',F.k2S.value,F.k2E.value,'2');
+  // Same mandir, same times: every other visit to this mandir in this tour gets these times. A time you clear is removed from them too; an empty box on a visit that never had times changes nothing.
+  [['pothiyatra','',F.aS,F.aE,ini.a],['pothiyatra','2',F.a2S,F.a2E,ini.a2],['katha','',F.kS,F.kE,ini.k],['katha','2',F.k2S,F.k2E,ini.k2]].forEach(function(r){var st0=r[2].value;if(!st0&&!r[4])return;
+   t.stays.forEach(function(x){if(x.id===q.id||nrm(x.place)!==nrm(q.place))return;applyDaily(t,x,r[0],st0,r[3].value,r[1],ovr)})});
   // Mandir shift from the previous mandir of this tour to this one, on the From date.
   (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A=F.shA.value;if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
    var prev=t.stays.filter(function(x){return x.id!==q.id&&x.start<q.start}).sort(function(a,b){return a.start<b.start?1:-1})[0],fromP=prev?prev.place:'';
