@@ -1498,6 +1498,25 @@ function openStay(t,s){
  // Per visit: untick to show no Aarti Niyam (or no Katha) for this visit only.
  var aCk=h('input',{type:'checkbox',checked:!q.noAarti}),kCk=h('input',{type:'checkbox',checked:!q.noKatha});
  var allCk=h('input',{type:'checkbox'});
+ // Katha vakta for each day of this visit (one list for the morning Katha, one for the evening Katha).
+ var VK={'':{},'2':{}},vkOn={'':false,'2':false},vkBox={'':h('div',{}),'2':h('div',{})};
+ autoOf('katha','').forEach(function(e){if(e.vakta)VK[''][e.date]=e.vakta});autoOf('katha','2').forEach(function(e){if(e.vakta)VK['2'][e.date]=e.vakta});
+ function vkSel(sl,d,cur){var sel=h('select',{style:'flex:1;min-width:0'});sel.append(h('option',{value:'',text:'Not set'}));
+  vaktaList(cur,d,t.id).forEach(function(sa){var op=h('option',{value:sa.id,text:sName(sa.id)||sa.name});if(sa.id===cur)op.selected=true;sel.append(op)});
+  sel.addEventListener('change',function(){if(sel.value)VK[sl][d]=sel.value;else delete VK[sl][d]});return sel}
+ function vkRender(){
+  var s0=(F.start&&F.start.value)||q.start,e0=(F.end&&F.end.value)||q.end;
+  [['','kS','Morning Katha'],['2','k2S','Evening Katha']].forEach(function(r){var sl=r[0],box=vkBox[sl];box.replaceChildren();vkOn[sl]=false;
+   if(!kCk.checked||!F[r[1]]||!F[r[1]].value||!s0||!e0||e0<s0||diff(s0,e0)>45)return;
+   vkOn[sl]=true;var days=[],i,sels=[];for(i=0;i<=diff(s0,e0);i++)days.push(addDays(s0,i));
+   var wrap=h('div',{style:'border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px;margin:2px 0 6px'});
+   wrap.append(h('div',{style:'font-weight:700',text:'Vakta for each day · '+r[2]}),h('div',{class:'note',style:'margin:0 0 6px',text:(F.place.value||q.place||'')+' · '+days.length+' day'+(days.length===1?'':'s')}));
+   var qs=h('select',{style:'flex:1;min-width:0'});qs.append(h('option',{value:'',text:'Same vakta every day…'}));
+   vaktaList('',s0,t.id).forEach(function(sa){qs.append(h('option',{value:sa.id,text:sName(sa.id)||sa.name}))});
+   wrap.append(h('div',{style:'display:flex;gap:8px;align-items:center;margin-bottom:6px'},qs,h('button',{class:'btn sm',type:'button',onclick:function(){if(!qs.value)return;days.forEach(function(d,j){VK[sl][d]=qs.value;sels[j].value=qs.value;if(sels[j].value!==qs.value)delete VK[sl][d]})}},'Apply')));
+   days.forEach(function(d){var sel=vkSel(sl,d,VK[sl][d]||'');sels.push(sel);wrap.append(h('div',{style:'display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line)'},h('span',{style:'width:104px;flex:none;font-size:13px;font-weight:700',text:fmt(d)+' · Day '+(days.indexOf(d)+1)}),sel))});
+   box.append(wrap)})}
+ function vkInit(){['kS','k2S','start','end'].forEach(function(i){if(F[i]){F[i].addEventListener('input',vkRender);F[i].addEventListener('change',vkRender)}});kCk.addEventListener('change',vkRender);vkRender()}
  var GR={a:['aS','aE','a2S','a2E'],k:['kS','kE','k2S','k2E']};
  function dis(){[['a',aCk],['k',kCk]].forEach(function(r){GR[r[0]].forEach(function(i){if(F[i]){F[i].disabled=!r[1].checked;F[i].style.opacity=r[1].checked?'':'.45'}})})}
  function refill(g){var ck=g==='a'?aCk:kCk;dis();if(!ck.checked)return;if(GR[g].some(function(i){return F[i]&&F[i].value}))return;
@@ -1540,6 +1559,7 @@ function openStay(t,s){
   var ini={a:autoVal('pothiyatra','start'),a2:autoVal('pothiyatra','start','2'),k:autoVal('katha','start'),k2:autoVal('katha','start','2')};
   if(aCk.checked)delete q.noAarti;else q.noAarti=true;if(kCk.checked)delete q.noKatha;else q.noKatha=true;
   syncDaily('pothiyatra',aCk.checked?F.aS.value:'',F.aE.value);syncDaily('pothiyatra',aCk.checked?F.a2S.value:'',F.a2E.value,'2');syncDaily('katha',kCk.checked?F.kS.value:'',F.kE.value);syncDaily('katha',kCk.checked?F.k2S.value:'',F.k2E.value,'2');
+  ['','2'].forEach(function(sl){if(!vkOn[sl])return;state.events.forEach(function(e){if(e.auto===q.id+':katha'+sl)e.vakta=VK[sl][e.date]||''})});
   // Same mandir, same times: every other visit to this mandir in this tour gets these times. A time you clear is removed from them too; an empty box on a visit that never had times changes nothing.
   [['pothiyatra','',F.aS,F.aE,ini.a],['pothiyatra','2',F.a2S,F.a2E,ini.a2],['katha','',F.kS,F.kE,ini.k],['katha','2',F.k2S,F.k2E,ini.k2]].forEach(function(r){var st0=r[2].value;if(!allCk.checked||(!st0&&!r[4]))return;if(r[0]==='pothiyatra'?q.noAarti:q.noKatha)return;
    t.stays.forEach(function(x){if(x.id===q.id||nrm(x.place)!==nrm(q.place)||(r[0]==='pothiyatra'?x.noAarti:x.noKatha))return;applyDaily(t,x,r[0],st0,r[3].value,r[1],ovr)})});
@@ -1571,12 +1591,14 @@ function openStay(t,s){
   h('b',{text:'Morning (AM)'}),
   h('div',{class:'two'},field('aS','Aarti Niyam start','time',autoVal('pothiyatra','start')),field('aE','Aarti Niyam end','time',autoVal('pothiyatra','end'))),
   h('div',{class:'two'},field('kS','Katha start','time',autoVal('katha','start')),field('kE','Katha end','time',autoVal('katha','end'))),
+  vkBox[''],
   h('b',{text:'Evening (PM)'}),
   h('div',{class:'two'},field('a2S','Aarti Niyam start','time',autoVal('pothiyatra','start','2')),field('a2E','Aarti Niyam end','time',autoVal('pothiyatra','end','2'))),
   h('div',{class:'two'},field('k2S','Katha start','time',autoVal('katha','start','2')),field('k2E','Katha end','time',autoVal('katha','end','2'))),
+  vkBox['2'],
   (!isNew&&oddDays)?h('label',{style:'display:flex;gap:8px;align-items:flex-start;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px'},ovrCk,'Apply these times to every day, including '+oddDays+' program'+(oddDays===1?'':'s')+' I changed by hand'):null,
   h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel'))));
- modal.append(form);dis();document.body.append(modal);backable(modal);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
+ modal.append(form);dis();vkInit();document.body.append(modal);backable(modal);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
 
 var SUMORDER=['parayan','katha','padramani','vastu','sabha','rasotsav','pravachan','outing','flight','car','other'];
 function rangeLabel(e){return e.endDate&&e.endDate!==e.date?fmt(e.date)+' – '+fmt(e.endDate):fmt(e.date)}
