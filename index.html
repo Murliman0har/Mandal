@@ -811,7 +811,9 @@ function pruneAwayShifts(t){var ex=(t.stays||[]).filter(function(x){return x.sai
   if(keep.length===e.saints.length)return true;var gone=e.saints.filter(function(i){return keep.indexOf(i)<0});
   if(!keep.length){t.pruned.push({by:by,ev:JSON.parse(JSON.stringify(e))});return false}
   t.pruned.push({by:by,id:e.id,saints:gone});e.saints=keep;return true})}
-function restorePruned(t,sid){(t.pruned||[]).filter(function(r){return r.by===sid}).forEach(function(r){if(r.ev){if(!state.events.some(function(e){return e.id===r.ev.id}))state.events.push(r.ev)}else{var e=state.events.filter(function(z){return z.id===r.id})[0];if(e)r.saints.forEach(function(i){if((e.saints||[]).indexOf(i)<0)e.saints.push(i)})}});t.pruned=(t.pruned||[]).filter(function(r){return r.by!==sid})}
+function restorePruned(t,sid,still){var inS=function(i){return !still||still.indexOf(i)>-1},left=[];(t.pruned||[]).forEach(function(r){if(r.by!==sid){left.push(r);return}
+  if(r.ev){var back=(r.ev.saints||[]).filter(function(i){return !inS(i)});if(!back.length){left.push(r);return}if(!state.events.some(function(e){return e.id===r.ev.id})){r.ev.saints=back;state.events.push(r.ev)}var rest=(r.ev.saints||[]).filter(inS);return}
+  var e=state.events.filter(function(z){return z.id===r.id})[0],gone=r.saints.filter(function(i){return !inS(i)});if(e)gone.forEach(function(i){if((e.saints||[]).indexOf(i)<0)e.saints.push(i)});var rem=r.saints.filter(inS);if(rem.length){r.saints=rem;left.push(r)}});t.pruned=left}
 function syncRejoins(t){syncSplitArrivals(t);pruneAwayShifts(t);var want={},k=0;
  (t.stays||[]).forEach(function(x){if(!x.saints||!x.saints.length)return;var rest=(t.saints||[]).filter(function(i){return x.saints.indexOf(i)<0});if(!rest.length)return;var d1=addDays(x.end,1);
   var cand=(t.stays||[]).filter(function(y){return y.id!==x.id&&y.end>x.end&&nrm(y.place)!==nrm(x.place)&&(y.saints&&y.saints.length?(rest.some(function(i){return y.saints.indexOf(i)>-1})&&!x.saints.every(function(i){return y.saints.indexOf(i)>-1})):y.start<=x.end)}).sort(function(a,b){return a.start<b.start?-1:1});
@@ -1583,7 +1585,7 @@ function openStay(t,s){
  var form=h('form',{class:'form',onsubmit:function(x){x.preventDefault();
   q.place=F.place.value.trim();if(!q.place){(placeSel&&placeSel.value!=='__new'?placeSel:F.place).focus();return}
   if(!pickS.length){alert('Tick at least one saint at this mandir.');return}
-  var tsl0=t.saints||[],snap=snapStaySaints(t);if(tsl0.length&&pickS.length<tsl0.length)q.saints=pickS.slice();else delete q.saints;
+  var tsl0=t.saints||[],snap=snapStaySaints(t);if(tsl0.length&&pickS.length<tsl0.length)q.saints=pickS.slice();else delete q.saints;restorePruned(t,q.id,q.saints||null);
   q.region=F.region.value.trim();if(F.cardText.value.trim())q.cardText=F.cardText.value.trim();else delete q.cardText;if(tzSelS.value)q.tz=tzSelS.value;else delete q.tz;q.start=F.start.value||q.start;q.end=F.end.value&&F.end.value>=q.start?F.end.value:q.start;
   var i=t.stays.findIndex(function(y){return y.id===q.id});if(i>-1)t.stays[i]=q;else t.stays.push(q);
   if(q.start<t.start)t.start=q.start;if(q.end>t.end)t.end=q.end;
