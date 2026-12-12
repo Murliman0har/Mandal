@@ -981,10 +981,11 @@ function canEditDate(d){if(!scoped())return true;var ts=visT(),inOk=false,inOth=
 // ---- tour status: Finished / Ongoing / Upcoming, from the dates (t.status can override: 'finished' or 'active') ----
 function tourStatus(t){if(t.status==='finished')return 'finished';var d=today();if(t.status==='active')return d<t.start?'upcoming':'ongoing';return d>t.end?'finished':d<t.start?'upcoming':'ongoing'}
 function tourGroups(list){var g={ongoing:[],upcoming:[],finished:[]};list.slice().sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0}).forEach(function(t){g[tourStatus(t)].push(t)});g.finished.reverse();return [['ongoing',lang==='gu'?'ચાલુ':'Ongoing',g.ongoing],['upcoming',lang==='gu'?'આવનારી':'Upcoming',g.upcoming],['finished',lang==='gu'?'પૂર્ણ થયેલી':'Finished',g.finished]].filter(function(x){return x[2].length})}
-function autoTour(){var ts=visT(),cur=ts.find(function(x){return x.id===ui.tourSel}),chosen='';if(String(ui.tourSel||'').indexOf(',')>-1)return;try{chosen=localStorage.getItem('tourSelSet')||''}catch(x){}
+function autoTour(){if(!ui.selInit&&state&&state.saints){ui.selInit=1;if(!ui.sel.length&&state.saints.some(function(z){return z.id===ME}))ui.sel=[ME]}
+ var ts=visT(),cur=ts.find(function(x){return x.id===ui.tourSel}),chosen='';if(String(ui.tourSel||'').indexOf(',')>-1)return;try{chosen=localStorage.getItem('tourSelSet')||''}catch(x){}
  if(cur&&tourStatus(cur)!=='finished')return;if(cur&&chosen&&ui.tourSel)return;
  if(!cur&&chosen&&!ui.tourSel)return;
- var pick=ts.filter(function(t){return t.private&&(t.saints||[]).indexOf(ME)>-1&&tourStatus(t)==='ongoing'})[0]||ts.filter(function(t){return !t.private&&tourStatus(t)==='ongoing'})[0]||ts.filter(function(t){return !t.private&&tourStatus(t)==='upcoming'}).sort(function(a,b){return a.start<b.start?-1:1})[0];
+ var mine=function(t){return (t.saints||[]).indexOf(ME)>-1},pick=ts.filter(function(t){return t.private&&mine(t)&&tourStatus(t)==='ongoing'})[0]||ts.filter(function(t){return mine(t)&&tourStatus(t)==='ongoing'})[0]||ts.filter(function(t){return mine(t)&&tourStatus(t)==='upcoming'}).sort(function(a,b){return a.start<b.start?-1:1})[0]||ts.filter(function(t){return !t.private&&tourStatus(t)==='ongoing'})[0]||ts.filter(function(t){return !t.private&&tourStatus(t)==='upcoming'}).sort(function(a,b){return a.start<b.start?-1:1})[0];
  if(pick){ui.tourSel=pick.id;if(ui.date<pick.start||ui.date>pick.end)ui.date=pick.start<today()&&today()<=pick.end?today():pick.start}}
 function selIdsHas(id){return String(ui.tourSel||'').split(',').indexOf(id)>-1}
 function selTours(){var ids=String(ui.tourSel||'').split(',').filter(Boolean),all=visT();return ids.map(function(id){return all.find(function(x){return x.id===id})}).filter(Boolean)}
@@ -1774,9 +1775,10 @@ function remEl(){
 function remMsgEl(){return ui.remMsg&&ui.authed&&!ui.offline?h('div',{class:'faint',style:'position:relative;z-index:1',text:ui.remMsg}):null}
 ui.sideOpen=false;
 function closeSide(){ui.sideOpen=false;render()}
-try{var _ss=JSON.parse(localStorage.getItem('saintSel')||'[]');if(Array.isArray(_ss))ui.sel=_ss}catch(x){}
+// Every time the app opens it starts on you and your current tour; choices made in the side bar last only until the app is closed.
+try{localStorage.removeItem('saintSel');localStorage.removeItem('tourSelSet');localStorage.removeItem('tourSel')}catch(x){}
 function saveSel(){try{localStorage.setItem('saintSel',JSON.stringify(ui.sel))}catch(x){}}
-try{ui.tourSel=localStorage.getItem('tourSel')||''}catch(x){ui.tourSel=''}
+ui.tourSel='';
 function pickTour(id){
  var ids=String(ui.tourSel||'').split(',').filter(Boolean);
  if(!id)ids=[];else{var k=ids.indexOf(id);if(k>-1)ids.splice(k,1);else ids.push(id)}
@@ -1818,8 +1820,8 @@ function sideDrawer(){
   h('b',{text:lang==='gu'?'સંતો':'Saints'}),
   h('p',{class:'note',style:'margin:0 0 4px',text:lang==='gu'?'જેમના કાર્યક્રમ જોવા હોય તેમને ટેપ કરો':'Tap to highlight the saints you want to follow.'}),
   (ui.admin&&!ui.viewAs)?h('button',{class:'btn'+(ui.vaPick?' pri':''),type:'button','aria-pressed':ui.vaPick?'true':'false',style:'width:100%;margin:2px 0 6px',onclick:function(){ui.vaPick=!ui.vaPick;render()}},ui.vaPick?'👁 Tap a saint to see the app as he sees it (tap here to cancel)':'👁 View the app as a saint'):null,
-  h('button',{class:'chip'+(ui.sel.length?'':' hl'),type:'button','aria-pressed':ui.sel.length?'false':'true',onclick:clear},h('span',{class:'av all',text:lang==='gu'?'બધા':'All'}),T('Everyone'),h('span',{class:'ct',text:dg(day.length)})),
   saintGroups(cnt,(ui.admin&&!ui.viewAs&&ui.vaPick)?function(id){return function(){enterViewAs(id)}}:toggle),
+  h('button',{class:'chip'+(ui.sel.length?'':' hl'),type:'button','aria-pressed':ui.sel.length?'false':'true',onclick:clear},h('span',{class:'av all',text:lang==='gu'?'બધા':'All'}),T('Everyone'),h('span',{class:'ct',text:dg(day.length)})),
   h('p',{class:'note',style:'margin:6px 0 0',text:ui.sel.length?(lang==='gu'?'આ દિવસે '+dg(shown)+' કાર્યક્રમ બતાવ્યા ('+dg(day.length)+' માંથી)':'Showing '+shown+' of '+day.length+' events on this day'):(lang==='gu'?'આ દિવસે '+dg(day.length)+' કાર્યક્રમ':day.length+' events on this day')}),
   appVerEl(),
   h('div',{class:'dfoot'},
@@ -1842,7 +1844,7 @@ function signOut(){
  Promise.race([Promise.all([stopPush,tellSrv]),new Promise(function(r){setTimeout(r,4000)})]).then(function(){
   setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink');localStorage.removeItem('cashCache')}catch(x){}
   CS.pass='';CS.srv=[];CS.skips=[];state={tripStart:state.tripStart,tripEnd:state.tripEnd,stays:[],events:[],saints:[]};
-  clearDraft();picCache={};ME='mm';ui.viewAs=null;SS.saint='';SS.rev=0;SS.dirty=false;ui.authed=false;ui.canEdit=false;ui.editTours=null;ui.offline=false;ui.role='';ui.admin=false;ui.gname='';ui.rem='';ui.remMsg='';ui.sideOpen=false;ui.dirty=0;ui.msg='';ui.gateMsg='';
+  clearDraft();picCache={};ME='mm';ui.sel=[];ui.selInit=0;ui.tourSel='';try{localStorage.removeItem('tourSelSet');localStorage.removeItem('tourSel')}catch(x){}ui.viewAs=null;SS.saint='';SS.rev=0;SS.dirty=false;ui.authed=false;ui.canEdit=false;ui.editTours=null;ui.offline=false;ui.role='';ui.admin=false;ui.gname='';ui.rem='';ui.remMsg='';ui.sideOpen=false;ui.dirty=0;ui.msg='';ui.gateMsg='';
   render()})}
 function render(){
  var root=$('#root');root.textContent='';
