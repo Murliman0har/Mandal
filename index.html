@@ -1600,6 +1600,7 @@ function openStay(t,s){
   (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A=F.shA.value;if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
    var prev=prevStayOf(t,q),fromP=prev?prev.place:'';
    var own=stSaints(t,q,q.start);
+   if(!ex){var own2=own;var hm=state.events.some(function(z){return !z.auto&&z.tour===t.id&&z.type==='car'&&nrm(z.to)===nrm(q.place)&&z.date>=addDays(q.start,-1)&&z.date<=q.start&&(!z.saints||!own2.length||z.saints.some(function(i){return own2.indexOf(i)>=0}))});if(hm)return}
    var e=ex||{id:'e'+Date.now()+'sh',type:'car',title:'',endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag,saints:own};
    e.date=prev&&prev.end<q.start?prev.end:q.start;e.start=L;e.end=A||'';e.from=fromP;e.to=q.place;e.place=q.place;e.tour=t.id;e.title=(fromP?fromP+' to ':'')+q.place;if(!ex)state.events.push(e)})();
   // The shift leaving this mandir belongs to the next mandir: its From follows the mandir chosen here (its To and location stay the mandir it goes to).
