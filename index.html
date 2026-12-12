@@ -1829,7 +1829,7 @@ function closeSide(){ui.sideOpen=false;render()}
 try{localStorage.removeItem('saintSel');localStorage.removeItem('tourSelSet');localStorage.removeItem('tourSel')}catch(x){}
 function saveSel(){try{localStorage.setItem('saintSel',JSON.stringify(ui.sel))}catch(x){}}
 ui.tourSel='';
-function pickTour(id){
+function pickTour(id){ui.pinTour=1;
  var ids=String(ui.tourSel||'').split(',').filter(Boolean);
  if(!id)ids=[];else{var k=ids.indexOf(id);if(k>-1)ids.splice(k,1);else ids.push(id)}
  ui.tourSel=ids.join(',');try{localStorage.setItem('tourSelSet','1');if(ui.tourSel)localStorage.setItem('tourSel',ui.tourSel);else localStorage.removeItem('tourSel')}catch(x){}
@@ -1894,9 +1894,10 @@ function signOut(){
  Promise.race([Promise.all([stopPush,tellSrv]),new Promise(function(r){setTimeout(r,4000)})]).then(function(){
   setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink');localStorage.removeItem('cashCache')}catch(x){}
   CS.pass='';CS.srv=[];CS.skips=[];state={tripStart:state.tripStart,tripEnd:state.tripEnd,stays:[],events:[],saints:[]};
-  clearDraft();picCache={};ME='mm';ui.sel=[];ui.selInit=0;ui.tourSel='';try{localStorage.removeItem('tourSelSet');localStorage.removeItem('tourSel')}catch(x){}ui.viewAs=null;SS.saint='';SS.rev=0;SS.dirty=false;ui.authed=false;ui.canEdit=false;ui.editTours=null;ui.offline=false;ui.role='';ui.admin=false;ui.gname='';ui.rem='';ui.remMsg='';ui.sideOpen=false;ui.dirty=0;ui.msg='';ui.gateMsg='';
+  clearDraft();picCache={};ME='mm';ui.sel=[];ui.selInit=0;ui.pinTour=0;ui.tourSel='';try{localStorage.removeItem('tourSelSet');localStorage.removeItem('tourSel')}catch(x){}ui.viewAs=null;SS.saint='';SS.rev=0;SS.dirty=false;ui.authed=false;ui.canEdit=false;ui.editTours=null;ui.offline=false;ui.role='';ui.admin=false;ui.gname='';ui.rem='';ui.remMsg='';ui.sideOpen=false;ui.dirty=0;ui.msg='';ui.gateMsg='';
   render()})}
-function render(){
+function followTour(){if(ui.pinTour||!ME||String(ui.tourSel||'').indexOf(',')>-1)return;var d=ui.date,best=null,bl=1e9;visT().forEach(function(t){if((t.saints||[]).indexOf(ME)>-1&&t.start<=d&&d<=t.end){var l=diff(t.start,t.end);if(l<bl){bl=l;best=t}}});if(best&&ui.tourSel!==best.id)ui.tourSel=best.id}
+function render(){followTour();
  var root=$('#root');root.textContent='';
  var w=h('div',{class:'wrap'});
  w.append(h('header',{class:'head'},
