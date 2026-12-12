@@ -790,6 +790,8 @@ function viewTours(){var ts=selTours();return ts.length?ts:visT()}
 function viewStays(){var all=[];viewTours().forEach(function(t){(t.stays||[]).forEach(function(x){all.push(x)})});return all.sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0})}
 // A stay may be only for some of the tour's saints (x.saints); two mandirs can then run on the same dates. who = the saint we are asking about.
 function stayIn(tours,d,who){var pick=function(w){var best=null,bl=1e9,bp=-1;tours.forEach(function(t){var l=diff(t.start,t.end);(t.stays||[]).forEach(function(x){if(!(x.start<=d&&d<=x.end&&(!w||!x.saints||x.saints.indexOf(w)>-1)))return;var pr=(w&&x.saints)?1:0;if(l<bl||(l===bl&&pr>=bp)){best=x;bl=l;bp=pr}})});return best};return pick(who)||(who?pick(null):null)}
+// The latest earlier mandir that any of the saints at x on its first day were at.
+function prevStayOf(t,x){var qs=stSaints(t,x,x.start);return (t.stays||[]).filter(function(p){return p.id!==x.id&&p.start<x.start&&(p.saints&&p.saints.length?p.saints:(t.saints||[])).some(function(i){return qs.indexOf(i)>-1})}).sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0}).pop()}
 function sharesSaints(a,b){return !(a.saints&&a.saints.length&&b.saints&&b.saints.length)||a.saints.some(function(i){return b.saints.indexOf(i)>-1})}
 function stSaints(t,x,d,stays){stays=stays||t.stays||[];var aw=awayOn(t,d),base=(x&&x.saints&&x.saints.length)?x.saints:(t.saints||[]),own=base.filter(function(i){if(aw[i])return false;if(x&&x.saints&&x.saints.indexOf(i)>-1)return true;return !stays.some(function(y){return (!x||y.id!==x.id)&&y.saints&&y.saints.indexOf(i)>-1&&y.start<=d&&d<=y.end})});
  if(x&&x.start&&d>=x.start&&d<=x.end)(state.events||[]).forEach(function(e){if(e.tour===t.id&&/:rejoin$/.test(e.auto||'')&&e.date<d&&nrm(e.to)===nrm(x.place))(e.saints||[]).forEach(function(i){if(!aw[i]&&own.indexOf(i)<0)own.push(i)})});
@@ -798,9 +800,14 @@ function stSaints(t,x,d,stays){stays=stays||t.stays||[];var aw=awayOn(t,d),base=
 function snapStaySaints(t){var by={};(t.stays||[]).forEach(function(x){by[x.id]=x});return state.events.filter(function(e){return e.tour===t.id&&e.auto&&!/:rejoin$/.test(e.auto)&&by[e.auto.split(':')[0]]}).map(function(e){return {e:e,was:stSaints(t,by[e.auto.split(':')[0]],e.date)}})}
 function applyStaySaints(t,snap){var by={};(t.stays||[]).forEach(function(x){by[x.id]=x});snap.forEach(function(r){var x=by[r.e.auto.split(':')[0]];if(!x)return;var cur=r.e.saints||[];if(r.was.length===cur.length&&r.was.every(function(z){return cur.indexOf(z)>-1}))r.e.saints=stSaints(t,x,r.e.date)})}
 // When a mandir that only some saints were at finishes, those saints rejoin the others at the next mandir: a Mandir shift is booked for them automatically (on the day they leave).
-function syncRejoins(t){var want={},k=0;
+// Another group split off the day this mandir started: the saints who stayed on the route get their own Mandir shift into it (booked automatically, editable).
+function syncSplitArrivals(t){(t.stays||[]).forEach(function(y){if(y.saints&&y.saints.length)return;if(state.events.some(function(e){return e.auto===y.id+':shift'}))return;
+  var split=(t.stays||[]).some(function(x){return x.id!==y.id&&x.saints&&x.saints.length&&nrm(x.place)!==nrm(y.place)&&x.start<=y.start&&y.start<=x.end});if(!split)return;
+  var p=prevStayOf(t,y);if(!p||nrm(p.place)===nrm(y.place))return;
+  state.events.push({id:'e'+Date.now()+'sa'+y.id,type:'car',title:p.place+' to '+y.place,endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:y.id+':shift',start:'08:00',end:'08:30',date:p.end<y.start?p.end:y.start,from:p.place,to:y.place,place:y.place,tour:t.id,saints:stSaints(t,y,y.start)})})}
+function syncRejoins(t){syncSplitArrivals(t);var want={},k=0;
  (t.stays||[]).forEach(function(x){if(!x.saints||!x.saints.length)return;var rest=(t.saints||[]).filter(function(i){return x.saints.indexOf(i)<0});if(!rest.length)return;var d1=addDays(x.end,1);
-  var cand=(t.stays||[]).filter(function(y){return y.id!==x.id&&y.end>x.end&&nrm(y.place)!==nrm(x.place)&&y.saints&&y.saints.length&&rest.some(function(i){return y.saints.indexOf(i)>-1})&&!x.saints.every(function(i){return y.saints.indexOf(i)>-1})}).sort(function(a,b){return a.start<b.start?-1:1});
+  var cand=(t.stays||[]).filter(function(y){return y.id!==x.id&&y.end>x.end&&nrm(y.place)!==nrm(x.place)&&(y.saints&&y.saints.length?(rest.some(function(i){return y.saints.indexOf(i)>-1})&&!x.saints.every(function(i){return y.saints.indexOf(i)>-1})):y.start<=x.end)}).sort(function(a,b){return a.start<b.start?-1:1});
   var y=cand.filter(function(z){return z.start<=d1&&d1<=z.end})[0]||cand.filter(function(z){return z.start>x.end})[0];if(y)want[x.id]={x:x,y:y}});
  state.events=state.events.filter(function(e){return !(e.tour===t.id&&/:rejoin$/.test(e.auto||'')&&!want[(e.auto||'').split(':')[0]])});
  Object.keys(want).forEach(function(id){var x=want[id].x,y=want[id].y,tag=id+':rejoin',e=state.events.filter(function(z){return z.auto===tag})[0];
@@ -1300,7 +1307,7 @@ function dayView(){
  // Shift day: the mandir we leave keeps its Aarti / Katha only until the shift time; the next mandir shows its own from the arrival time (nothing if it has none set).
  (function(){var ce=evs.find(function(e){return e.type==='car'&&/:shift$/.test(e.auto||'')&&toMin(dt(e).start)!=null});if(!ce)return;
   var ot=visT().find(function(x){return x.id===ce.tour}),ss=ot?(ot.stays||[]).slice().sort(function(a,b){return a.start<b.start?-1:1}):[],bi=ss.findIndex(function(x){return ce.auto===x.id+':shift'});if(bi<1)return;
-  var B=ss[bi],A=ss.slice(0,bi).filter(function(y){return sharesSaints(y,B)}).pop();if(!A)return;var leave=toMin(dt(ce).start),arr=dt(ce).end?toMin(dt(ce).end):leave,isDaily=function(e){return e.type==='pothiyatra'||e.type==='katha'},tag=function(e,x){return (e.auto||'').indexOf(x.id+':')===0};
+  var B=ss[bi],A=prevStayOf(ot,B);if(!A)return;var leave=toMin(dt(ce).start),arr=dt(ce).end?toMin(dt(ce).end):leave,isDaily=function(e){return e.type==='pothiyatra'||e.type==='katha'},tag=function(e,x){return (e.auto||'').indexOf(x.id+':')===0};
   evs=evs.filter(function(e){if(!isDaily(e)||e.virtual)return true;var m=toMin(dt(e).start);if(m==null)return true;if(tag(e,A))return m<leave;if(tag(e,B))return m>=arr;return true});
   if(!evs.some(function(e){return isDaily(e)&&tag(e,B)})){var add=state.events.filter(function(e){return isDaily(e)&&tag(e,B)&&e.date===B.start&&toMin(e.start)!=null&&toMin(e.start)>=arr});
    add.forEach(function(e){evs.push(Object.assign({},e,{id:'v'+d+e.id,date:d,place:B.place,virtual:true,endDate:''}))});evs.sort(function(a,b){return sortKey(a)-sortKey(b)})}})();
@@ -1386,7 +1393,7 @@ function planDetail(t){
   state.events.forEach(function(e){if(['parayan','katha','pothiyatra','padramani','vastu','outing','sabha','rasotsav','pravachan'].indexOf(e.type)>-1&&e.date<=s.end&&(e.endDate||e.date)>=s.start&&(nrm(e.place)===nrm(s.place)||(!state.stays.some(function(x){return nrm(x.place)===nrm(e.place)})&&(stayFor(e.type==='parayan'?serStart(e):e.date)||{}).id===s.id))){var dd=e.date<s.start?s.start:e.date;if(!seen[e.type]||dd<seen[e.type])seen[e.type]=dd}});
   Object.keys(seen).forEach(function(ty){tags.push(h('span',{class:'tag t-'+ty,role:'link',tabindex:'0',style:'cursor:pointer',text:typeLabel(ty),onclick:function(ev){ev.stopPropagation();ev.preventDefault();ui.date=seen[ty];ui.view='day';render();window.scrollTo(0,0);setTimeout(function(){var c=document.querySelector('.ev.t-'+ty);if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},150)}}))});
   root.append(h('div',{style:'display:flex;flex-direction:column;gap:4px'},
-   h('button',{class:'stay'+(cur&&cur.id===s.id?' cur':'')+(t.private?'':' wt'),type:'button','aria-label':trPlace(s.place)+(t.private?'':', '+fmt(s.start,yo)+(s.start===s.end?'':' – '+fmt(s.end,yo))),onclick:function(){ui.date=s.start;ui.view='day';render();window.scrollTo(0,0)}},
+   h('button',{class:'stay'+(cur&&cur.id===s.id?' cur':'')+(t.private?'':' wt'),style:(s.saints&&s.saints.length)?'border-color:#d64545;background:rgba(214,69,69,.14)':'',type:'button','aria-label':trPlace(s.place)+(t.private?'':', '+fmt(s.start,yo)+(s.start===s.end?'':' – '+fmt(s.end,yo))),onclick:function(){ui.date=s.start;ui.view='day';render();window.scrollTo(0,0)}},
     t.private?null:h('div',{class:'dtile'},h('i',{text:fmt(s.start,{month:'short'})}),h('b',{text:dg(+s.start.slice(8))}),s.start!==s.end?h('span',{text:'\u2192 '+dg(+s.end.slice(8))+' '+fmt(s.end,{month:'short'})+(s.end.slice(0,4)!==s.start.slice(0,4)?' '+dg(s.end.slice(2,4)):'')}):h('span',{text:'\u00a0'})),
     h('div',{class:'sb'},
     h('div',{class:'n',text:trPlace(s.place)}),t.private?null:h('div',{class:'days',text:s.start===s.end?T('Travel'):(lang==='gu'?dg(n)+' દિવસ':n+' days')}),
@@ -1591,7 +1598,7 @@ function openStay(t,s){
    t.stays.forEach(function(x){if(x.id===q.id||nrm(x.place)!==nrm(q.place)||(r[0]==='pothiyatra'?x.noAarti:x.noKatha))return;applyDaily(t,x,r[0],st0,r[3].value,r[1],ovr)})});
   // Mandir shift from the previous mandir of this tour to this one, on the From date.
   (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A=F.shA.value;if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
-   var prev=t.stays.filter(function(x){return x.id!==q.id&&x.start<q.start&&sharesSaints(x,q)}).sort(function(a,b){return a.start<b.start?1:-1})[0],fromP=prev?prev.place:'';
+   var prev=prevStayOf(t,q),fromP=prev?prev.place:'';
    var own=stSaints(t,q,q.start);
    var e=ex||{id:'e'+Date.now()+'sh',type:'car',title:'',endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag,saints:own};
    e.date=prev&&prev.end<q.start?prev.end:q.start;e.start=L;e.end=A||'';e.from=fromP;e.to=q.place;e.place=q.place;e.tour=t.id;e.title=(fromP?fromP+' to ':'')+q.place;if(!ex)state.events.push(e)})();
@@ -1601,7 +1608,7 @@ function openStay(t,s){
    sh.from=q.place;sh.to=nx.place;sh.place=nx.place;sh.title=q.place+' to '+nx.place})();
   applyStaySaints(t,snap);
   // A Mandir shift sits on the day you leave the previous mandir (its last day); the new mandir starts the day after.
-  (function(){var ss=t.stays.slice().sort(function(a,b){return a.start<b.start?-1:1});ss.forEach(function(x,i){var pv=ss.slice(0,i).filter(function(y){return sharesSaints(y,x)}).pop();if(!pv)return;var sh=state.events.filter(function(e){return e.auto===x.id+':shift'})[0];if(sh)sh.date=pv.end<x.start?pv.end:x.start})})();
+  (function(){var ss=t.stays.slice().sort(function(a,b){return a.start<b.start?-1:1});ss.forEach(function(x,i){var pv=prevStayOf(t,x);if(!pv)return;var sh=state.events.filter(function(e){return e.auto===x.id+':shift'})[0];if(sh)sh.date=pv.end<x.start?pv.end:x.start})})();
   moved.forEach(function(x){resyncDays(t,x)});
   syncStays();ui.dirty++;modal.remove();render();if(tight)alert(tight+' now has only 1 day left.')}},
   h('div',{class:'row',style:'align-items:center;gap:10px'},isNew?null:delBtn,h('h2',{style:'margin:0',text:isNew?'Add mandir':'Edit mandir'})),
