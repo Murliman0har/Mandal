@@ -1913,9 +1913,17 @@ function render(){
 }
 
 function durOf(e){if(e.dur)return e.dur;if(e.start&&e.end){var d=toMin(e.end)-toMin(e.start);if(d===5||d===10||d===15)return d}return 10}
+// On a day when some saints are at a different mandir (a split), who is really at this mandir (or on this move)? null = no split that day, nothing to filter.
+function splitDay(d){return visT().some(function(t){return (t.stays||[]).some(function(x){return x.saints&&x.saints.length&&x.start<=d&&d<=x.end})})}
+function saintPlace(id,d){var best=null;visT().forEach(function(t){if(t.start<=d&&d<=t.end&&(t.saints||[]).indexOf(id)>-1){var sy=tourStay(t,d,id);if(sy)best=sy}});return best?best.place:''}
+function samePl(a,b){var q=nrm(a),w=nrm(b);return !!q&&!!w&&(w===q||q.indexOf(w)===0||w.indexOf(q)===0)}
+function whoAt(d,place,from,to){if(!splitDay(d))return null;
+ var ids=saintsOn(d).filter(function(sa){var here=saintPlace(sa.id,d);if(!here)return true;
+  if(from||to)return samePl(here,from)||samePl(here,to)||samePl(saintPlace(sa.id,addDays(d,-1)),from);
+  return !place||samePl(here,place)}).map(function(z){return z.id});return ids}
 function openForm(ev){
  var isNew=!ev,st=stayFor(ui.date);
- var e=ev?JSON.parse(JSON.stringify(ev)):{id:'e'+Date.now(),type:'padramani',title:'',date:ui.date,endDate:'',start:'',end:'',place:st?st.place:'',saints:saintsOn(ui.date).map(function(s){return s.id}),vakta:'',shastra:'',portion:'',session:'',car:'',from:'',to:'',driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[]};
+ var e=ev?JSON.parse(JSON.stringify(ev)):{id:'e'+Date.now(),type:'padramani',title:'',date:ui.date,endDate:'',start:'',end:'',place:st?st.place:'',saints:(whoAt(ui.date,st&&st.place)||saintsOn(ui.date).map(function(s){return s.id})),vakta:'',shastra:'',portion:'',session:'',car:'',from:'',to:'',driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[]};
  var F={};
  function field(id,label,el,extra){F[id]=el;el.id='f_'+id;return h('div',{class:'f'},h('label',{for:'f_'+id,text:label}),el,extra)}
  function inp(id,type,val){return h('input',{type:type||'text',value:val||'',autocomplete:'off',autocorrect:'off',spellcheck:false})}
@@ -2086,7 +2094,10 @@ function openForm(ev){
   if(isNew)state.events.push(e);else state.events=state.events.map(function(x){return x.id===e.id?e:x});
   state.events.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
   ui.dirty++;ui.date=e.date;modal.remove();render()}
- modal.append(form);document.body.append(modal);backable(modal);F.title.focus();
+ if(isNew){var retick=function(){var d0=F.date?F.date.value:e.date,t0=typeSel?typeSel.value:e.type,w=t0==='car'?whoAt(d0,'',F.from&&F.from.value.trim(),F.to&&F.to.value.trim()):(F.place&&F.place.value.trim()?whoAt(d0,F.place.value.trim()):null);
+    if(w&&w.length)[].slice.call(checks.querySelectorAll('input')).forEach(function(c){c.checked=w.indexOf(c.value)>-1})};
+   ['from','to','place'].forEach(function(i){if(F[i])F[i].addEventListener('change',retick)})}
+  modal.append(form);document.body.append(modal);backable(modal);F.title.focus();
 }
 
 // Part of the Shastra text -> {a: name, s: first number, e: last number}; used by the series screen and the single-session editor.
