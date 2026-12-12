@@ -805,10 +805,13 @@ function syncSplitArrivals(t){(t.stays||[]).forEach(function(y){var ex0=!!(y.sai
   var split=ex0||(t.stays||[]).some(function(x){return x.id!==y.id&&x.saints&&x.saints.length&&nrm(x.place)!==nrm(y.place)&&x.start<=y.start&&y.start<=x.end});if(!split)return;
   var p=prevStayOf(t,y);if(!p||nrm(p.place)===nrm(y.place))return;
   state.events.push({id:'e'+Date.now()+'sa'+y.id,type:'car',title:p.place+' to '+y.place,endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:y.id+':shift',start:'08:00',end:'08:30',date:p.end<y.start?p.end:y.start,from:p.place,to:y.place,place:y.place,tour:t.id,saints:stSaints(t,y,y.start)})})}
-function pruneAwayShifts(t){var ex=(t.stays||[]).filter(function(x){return x.saints&&x.saints.length});if(!ex.length)return;
- state.events=state.events.filter(function(e){if(e.tour!==t.id||e.type!=='car'||/:rejoin$/.test(e.auto||'')||!(e.saints||[]).length||!e.date)return true;
-  var keep=e.saints.filter(function(i){return !ex.some(function(x){return x.saints.indexOf(i)>-1&&x.start<=e.date&&e.date<x.end&&nrm(x.place)!==nrm(e.to)&&nrm(x.place)!==nrm(e.from)&&e.date>x.start})});
-  if(keep.length===e.saints.length)return true;if(!keep.length)return false;e.saints=keep;return true})}
+function pruneAwayShifts(t){var ex=(t.stays||[]).filter(function(x){return x.saints&&x.saints.length});if(!ex.length)return;t.pruned=t.pruned||[];
+ state.events=state.events.filter(function(e){if(e.tour!==t.id||e.type!=='car'||/:rejoin$/.test(e.auto||'')||!(e.saints||[]).length||!e.date)return true;var by=null;
+  var keep=e.saints.filter(function(i){var x=ex.filter(function(x){return x.saints.indexOf(i)>-1&&x.start<=e.date&&e.date<x.end&&nrm(x.place)!==nrm(e.to)&&nrm(x.place)!==nrm(e.from)&&e.date>x.start})[0];if(x&&!by)by=x.id;return !x});
+  if(keep.length===e.saints.length)return true;var gone=e.saints.filter(function(i){return keep.indexOf(i)<0});
+  if(!keep.length){t.pruned.push({by:by,ev:JSON.parse(JSON.stringify(e))});return false}
+  t.pruned.push({by:by,id:e.id,saints:gone});e.saints=keep;return true})}
+function restorePruned(t,sid){(t.pruned||[]).filter(function(r){return r.by===sid}).forEach(function(r){if(r.ev){if(!state.events.some(function(e){return e.id===r.ev.id}))state.events.push(r.ev)}else{var e=state.events.filter(function(z){return z.id===r.id})[0];if(e)r.saints.forEach(function(i){if((e.saints||[]).indexOf(i)<0)e.saints.push(i)})}});t.pruned=(t.pruned||[]).filter(function(r){return r.by!==sid})}
 function syncRejoins(t){syncSplitArrivals(t);pruneAwayShifts(t);var want={},k=0;
  (t.stays||[]).forEach(function(x){if(!x.saints||!x.saints.length)return;var rest=(t.saints||[]).filter(function(i){return x.saints.indexOf(i)<0});if(!rest.length)return;var d1=addDays(x.end,1);
   var cand=(t.stays||[]).filter(function(y){return y.id!==x.id&&y.end>x.end&&nrm(y.place)!==nrm(x.place)&&(y.saints&&y.saints.length?(rest.some(function(i){return y.saints.indexOf(i)>-1})&&!x.saints.every(function(i){return y.saints.indexOf(i)>-1})):y.start<=x.end)}).sort(function(a,b){return a.start<b.start?-1:1});
@@ -1576,7 +1579,7 @@ function openStay(t,s){
    if(v==='__new'){F.place.hidden=false;F.place.value='';F.place.focus()}
    else{F.place.hidden=true;F.place.value=v;var m=seenP[nrm(v)];if(m&&m.region&&F.region&&!F.region.value)F.region.value=m.region;fillTimes(v)}})}
  var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':isNew?'Add mandir':'Edit mandir'});
- var delBtn=delIcon(h('button',{class:'btn danger',type:'button',title:T('Delete'),'aria-label':T('Delete'),style:'padding:6px 9px;line-height:0',onclick:function(){if(!confirm('Delete this stay?'))return;var sn0=snapStaySaints(t);t.stays=t.stays.filter(function(x){return x.id!==q.id});syncRejoins(t);applyStaySaints(t,sn0);state.events=state.events.filter(function(x){return !(x.auto&&x.auto.indexOf(q.id+':')===0)});syncStays();ui.dirty++;modal.remove();render()}}));
+ var delBtn=delIcon(h('button',{class:'btn danger',type:'button',title:T('Delete'),'aria-label':T('Delete'),style:'padding:6px 9px;line-height:0',onclick:function(){if(!confirm('Delete this stay?'))return;var sn0=snapStaySaints(t);t.stays=t.stays.filter(function(x){return x.id!==q.id});restorePruned(t,q.id);syncRejoins(t);applyStaySaints(t,sn0);state.events=state.events.filter(function(x){return !(x.auto&&x.auto.indexOf(q.id+':')===0)});syncStays();ui.dirty++;modal.remove();render()}}));
  var form=h('form',{class:'form',onsubmit:function(x){x.preventDefault();
   q.place=F.place.value.trim();if(!q.place){(placeSel&&placeSel.value!=='__new'?placeSel:F.place).focus();return}
   if(!pickS.length){alert('Tick at least one saint at this mandir.');return}
