@@ -1513,7 +1513,7 @@ function applyDaily(t,x,ty,st,en,sl,ovr){var tag=x.id+':'+ty+(sl||''),n=diff(x.s
  days.forEach(function(d){var e=have[d];if(e){if(ovr||(e.start===us&&e.end===ue)){e.start=st;e.end=en}e.place=x.place}
   else state.events.push({id:'e'+base+'p'+ty.charAt(0)+(sl||'')+(k++),type:ty,title:'',date:d,endDate:'',start:st,end:en,place:x.place,tour:t.id,saints:stSaints(t,x,d),vakta:'',shastra:'',portion:'',session:'',car:'',from:'',to:'',driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag})});
  state.events.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0})}
-function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s),h0=n0&&state.events.filter(function(x){return x.auto===n0.id+':shift'})[0];shO0=h0&&h0.start||'';shR0=h0&&h0.end||''}catch(x){}var shT0='';try{var oe0=s&&s.id&&state.events.filter(function(x){return x.auto===s.id+':out'})[0];if(oe0){shO0=oe0.start||'';shR0=oe0.end||'';shT0=oe0.to||''}}catch(x){}
+function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s),h0=n0&&state.events.filter(function(x){return x.auto===n0.id+':shift'})[0];shO0=h0&&h0.start||'';shR0=h0&&h0.end||''}catch(x){}var shT0='',shTd='';try{var oe0=s&&s.id&&state.events.filter(function(x){return x.auto===s.id+':out'})[0];if(oe0){shO0=oe0.start||'';shR0=oe0.end||'';shT0=oe0.to||''}}catch(x){}try{var n1=s&&s.start&&nextStayOf(t,s);shTd=shT0||(n1?n1.place:'')}catch(x){}
  var isNew=!s,last=t.stays.length?t.stays[t.stays.length-1].end:'';
  var q=s?JSON.parse(JSON.stringify(s)):{id:'s'+Date.now(),place:'',region:'',start:last?addDays(last,1):t.start,end:last?addDays(last,1):t.start};
  var F={};
@@ -1618,9 +1618,9 @@ function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s
   (function(){var nx=t.stays.filter(function(x){if(x.id===q.id||x.start<=q.start||!sharesSaints(x,q))return false;var pv=prevStayOf(t,x);return !!pv&&pv.id===q.id}).sort(function(a,b){return a.start<b.start?-1:1})[0];if(!nx)return;
    var sh=state.events.filter(function(x){return x.auto===nx.id+':shift'})[0];if(!sh)return;
    sh.from=q.place;sh.to=nx.place;sh.place=nx.place;sh.title=q.place+' to '+nx.place})();
-  (function(){var O=F.shO&&F.shO.value,D=((F.shT&&F.shT.value)||'').trim();if(O===shO0&&D===shT0&&(!F.shR||F.shR.value===shR0))return;var nx=nextStayOf(t,q),outTag=q.id+':out',oe=state.events.filter(function(x){return x.auto===outTag})[0];
+  (function(){var O=F.shO&&F.shO.value,D=((F.shT&&F.shT.value)||'').trim();if(O===shO0&&D===shTd&&(!F.shR||F.shR.value===shR0))return;var nx=nextStayOf(t,q),outTag=q.id+':out',oe=state.events.filter(function(x){return x.auto===outTag})[0];
    var custom=D&&(!nx||nrm(D)!==nrm(nx.place));
-   if(!O){if(oe&&D===shT0&&O!==shO0)state.events=state.events.filter(function(x){return x!==oe});return}
+   if(!O){if(oe&&D===shTd&&O!==shO0)state.events=state.events.filter(function(x){return x!==oe});return}
    if(custom){if(!oe){oe={id:'e'+Date.now()+'so',type:'car',title:'',endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:outTag};state.events.push(oe)}
     oe.saints=stSaints(t,q,q.end);oe.start=O;oe.end=(F.shR&&F.shR.value)||plusHr(O);oe.from=q.place;oe.to=D;oe.place=D;oe.tour=t.id;oe.title=q.place+' to '+D;oe.date=q.end;return}
    if(oe)state.events=state.events.filter(function(x){return x!==oe});if(!nx)return;
@@ -1639,8 +1639,8 @@ function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s
   field('shL','Leave previous mandir at','time',(shEv()||{}).start||''),
   field('end','To date','date',q.end),
   field('shO','Leave this mandir at','time',shO0),
-  (function(){var d=field('shT','Going to','text',shT0);var sel=h('select',{'aria-label':'Going to'});[['','Next mandir (automatic)']].concat(plOpts,[['__new','+ Other place (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
-   var known=shT0&&plOpts.some(function(o){return nrm(o[0])===nrm(shT0)});sel.value=!shT0?'':known?plOpts.filter(function(o){return nrm(o[0])===nrm(shT0)})[0][0]:'__new';
+  (function(){var d=field('shT','Going to','text',shTd);var sel=h('select',{'aria-label':'Going to'});[['','Choose a mandir']].concat(plOpts,[['__new','+ Other place (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
+   var known=shTd&&plOpts.some(function(o){return nrm(o[0])===nrm(shTd)});sel.value=!shTd?'':known?plOpts.filter(function(o){return nrm(o[0])===nrm(shTd)})[0][0]:'__new';
    F.shT.hidden=sel.value!=='__new';F.shT.placeholder='Type the place';d.insertBefore(sel,F.shT);
    sel.addEventListener('change',function(){if(sel.value==='__new'){F.shT.hidden=false;F.shT.value='';F.shT.focus()}else{F.shT.hidden=true;F.shT.value=sel.value}});F.shO.addEventListener('change',function(){if(F.shR&&F.shO.value&&(!F.shR.value||F.shR.dataset.auto==='1')){F.shR.value=plusHr(F.shO.value);F.shR.dataset.auto='1'}});return d})(),
   (function(){var d=field('shR','Reach there at','time',shR0);F.shR.addEventListener('input',function(){F.shR.dataset.auto='0'});return d})(),
