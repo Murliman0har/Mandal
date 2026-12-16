@@ -1608,7 +1608,7 @@ function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s
   [['pothiyatra','',F.aS,F.aE,ini.a],['pothiyatra','2',F.a2S,F.a2E,ini.a2],['katha','',F.kS,F.kE,ini.k],['katha','2',F.k2S,F.k2E,ini.k2]].forEach(function(r){var st0=r[2].value;if(!allCk.checked||(!st0&&!r[4]))return;if(r[0]==='pothiyatra'?q.noAarti:q.noKatha)return;
    t.stays.forEach(function(x){if(x.id===q.id||nrm(x.place)!==nrm(q.place)||(r[0]==='pothiyatra'?x.noAarti:x.noKatha))return;applyDaily(t,x,r[0],st0,r[3].value,r[1],ovr)})});
   // Mandir shift from the previous mandir of this tour to this one, on the From date.
-  (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A='';if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
+  (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A=F.shA.value;if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
    var prev=prevStayOf(t,q),fromP=prev?prev.place:'';
    var own=stSaints(t,q,q.start);
    if(!ex){var own2=own;var hm=state.events.some(function(z){return !z.auto&&z.tour===t.id&&z.type==='car'&&nrm(z.to)===nrm(q.place)&&z.date>=addDays(q.start,-1)&&z.date<=q.start&&(!z.saints||!own2.length||z.saints.some(function(i){return own2.indexOf(i)>=0}))});if(hm)return}
@@ -1637,6 +1637,7 @@ function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s
   h('div',{class:'f'},h('label',{text:'Time zone'}),tzSelS,h('p',{class:'note',style:'margin:2px 0 0',text:'Times for this stay are in this zone. Other saints see them in their own phone time.'})),
   field('start','From date','date',q.start),
   field('shL','Leave previous mandir at','time',(shEv()||{}).start||''),
+  (function(){var d=field('shA','Reach this mandir at','time',(shEv()||{}).end||'');F.shA.addEventListener('input',function(){F.shA.dataset.auto='0'});F.shL.addEventListener('change',function(){if(F.shL.value&&(!F.shA.value||F.shA.dataset.auto==='1')){F.shA.value=plusHr(F.shL.value);F.shA.dataset.auto='1'}});return d})(),
   field('end','To date','date',q.end),
   field('shO','Leave this mandir at','time',shO0),
   (function(){var d=field('shT','Going to','text',shTd);var sel=h('select',{'aria-label':'Going to'});[['','Choose a mandir']].concat(plOpts,[['__new','+ Other place (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
