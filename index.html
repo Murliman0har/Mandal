@@ -981,6 +981,7 @@ function openCashier(t){var ro=!(ui.canEdit&&canEditTour(t)),modal=h('div',{clas
    var pl=cashPlaces(t);outs.forEach(function(x){x.places.forEach(function(p){if(pl.indexOf(p)<0)pl.push(p)})});
    pl.forEach(function(p){var rows=[];outs.forEach(function(x){var i=x.places.indexOf(p);if(i>-1)rows.push({seva:x.seva,cur:x.cur,amt:cashSplit(x.amt,x.places.length)[i],info:x.places.length>1?'Shared, '+x.cur+cashNum(x.amt)+' total':'',entry:x})});if(rows.length)box.append(group(p,rows,R,'o:'+p))})}
   modal.scrollTop=sc;box.scrollTop=sf}
+ var sx=null;box.addEventListener('touchstart',function(e){sx=e.touches[0].clientX},{passive:true});box.addEventListener('touchend',function(e){if(sx==null)return;var dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50){var y=+ym.slice(0,4),m=+ym.slice(5,7),dt0=new Date(y,m-1+(dx<0?1:-1),1);ym=dt0.getFullYear()+'-'+('0'+(dt0.getMonth()+1)).slice(-2);draw()}},{passive:true});
  draw();modal.append(box);document.body.append(modal);backable(modal);CS.redraw=draw;cashSync();draw()}
 
 // --- Asking for seva after an event has finished ---
@@ -1246,8 +1247,9 @@ function whereEyeEls(d,st,ovF,ovFIds,sOn){
 function openMonth(d0){var ym=d0.slice(0,7),modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Calendar'}),cols=['#e8903a','#7a5af0','#2f9e8f','#d4546a','#4a8fd0','#a0802f','#6a8f3a'],cmap={};
  var box=h('div',{class:'form',style:'width:100%;max-width:560px;padding:10px'});
  function draw(){box.innerHTML='';var y=+ym.slice(0,4),m=+ym.slice(5,7),first=ym+'-01',dow=(new Date(first+'T00:00:00').getDay()+6)%7,nd=new Date(y,m,0).getDate();
-  var mn=new Date(y,m-1,1).toLocaleDateString(lang==='gu'?'gu-IN':'en-GB',{month:'long',year:'numeric'});
+  var mn=new Date(y,m-1,1).toLocaleDateString(lang==='gu'?'gu-IN':'en-GB',{month:'long'});
   var step=function(k){var dt0=new Date(y,m-1+k,1);ym=dt0.getFullYear()+'-'+('0'+(dt0.getMonth()+1)).slice(-2);draw()};
+  var wst=null;try{wst=stayFor(ui.date)}catch(x){}if(wst)box.append(h('div',{style:'margin-bottom:6px'},h('div',{style:'font-size:11px;opacity:.7',text:'Where we are'}),h('div',{style:'font-weight:800;font-size:18px',text:wst.place+(wst.region?' \u00b7 '+wst.region:'')})));
   box.append(h('div',{style:'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px'},h('button',{class:'btn',type:'button',onclick:function(){step(-1)}},'\u2039'),h('b',{style:'font-size:18px',text:mn}),h('button',{class:'btn',type:'button',onclick:function(){step(1)}},'\u203a')));
   var g=h('div',{style:'display:grid;grid-template-columns:repeat(7,1fr);gap:3px'});
   ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function(n){g.append(h('div',{style:'text-align:center;font-size:12px;font-weight:700;opacity:.8',text:n}))});
