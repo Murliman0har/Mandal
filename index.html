@@ -2043,7 +2043,7 @@ function openForm(ev){
  var pEdit=!isNew&&e.type==='parayan';
  var typeSel=sel(Object.keys(TYPES).map(function(k){return[k,TYPES[k]]}),e.type);
  var groups={};
- var pkindSel=sel([['one','Single session'],['panchah','Panchah Parayan (5 days)'],['saptah','Saptah Parayan (7 days)']],'one');
+ var pkindSel=sel([['one','Single session'],['trinah','Trinah Parayan (3 days)'],['panchah','Panchah Parayan (5 days)'],['saptah','Saptah Parayan (7 days)']],'one');
  function grp(name,kids){var g=h('div',{style:'display:flex;flex-direction:column;gap:12px'},kids);groups[name]=g;return g}
  var checks=h('div',{class:'checks'},saintsOn(e.date).concat(state.saints.filter(function(s){return s.guest&&e.saints.indexOf(s.id)>-1&&saintsOn(e.date).indexOf(s)<0})).map(function(s){var c=h('input',{type:'checkbox',value:s.id});c.checked=e.saints.indexOf(s.id)>-1;return h('label',{},c,av(s.id),short(s))}));
  e.saints.filter(function(i){return i.charAt(0)==='~'}).forEach(function(i){var c=h('input',{type:'checkbox',value:i});c.checked=true;checks.append(h('label',{},c,av(i),i.slice(1)))});
@@ -2185,7 +2185,7 @@ function openForm(ev){
   if(!canEditDate(e.date)){alert(lang==='gu'?'આ તારીખ તમારી યાત્રાની બહાર છે.':'This date is outside the tours you can edit. Pick a date inside your tour.');F.date.focus();return}
   if(t==='pravachan'){e.endDate='';e.dur=+F.dur.value||10;if(e.start){var sm=toMin(e.start),em=Math.min(sm+e.dur,1439);e.end=String(Math.floor(em/60)).padStart(2,'0')+':'+String(em%60).padStart(2,'0')}else e.end=''}
   if(isSer()){
-   var kind=pkindSel.value,N=kind==='saptah'?7:5,base=Date.now(),k=0,ttl=e.title||((e.place?e.place+' ':'')+(kind==='saptah'?'Saptah':'Panchah')+' Parayan'),first=e.date;
+   var kind=pkindSel.value,N=kind==='saptah'?7:kind==='trinah'?3:5,base=Date.now(),k=0,ttl=e.title||((e.place?e.place+' ':'')+(kind==='saptah'?'Saptah':kind==='trinah'?'Trinah':'Panchah')+' Parayan'),first=e.date;
    for(var di=0;di<N;di++){
     [['morning',F.mS.value,F.mE.value],['evening',F.eS.value,F.eE.value]].forEach(function(ss){
      if(ss[0]==='evening'&&di===N-1)return;
@@ -2212,8 +2212,8 @@ function openWhole(title,place){
  var f=list[0],first=f.date,last=list[list.length-1].date,mo=list.find(function(x){return x.session==='morning'})||f,ev=list.find(function(x){return x.session==='evening'})||{start:'',end:''};
  var F={};
  var nDays={};list.forEach(function(x){nDays[x.date]=1});
- var curKind=f.pk||(Object.keys(nDays).length>=7?'saptah':'panchah');
- var pkSel=h('select',{id:'wf_pk'});[['panchah','Panchah Parayan (5 days)'],['saptah','Saptah Parayan (7 days)']].forEach(function(o){var op=h('option',{value:o[0],text:o[1]});if(o[0]===curKind)op.selected=true;pkSel.append(op)});
+ var nd0=Object.keys(nDays).length,curKind=f.pk||(nd0>=7?'saptah':nd0===3?'trinah':'panchah');
+ var pkSel=h('select',{id:'wf_pk'});[['trinah','Trinah Parayan (3 days)'],['panchah','Panchah Parayan (5 days)'],['saptah','Saptah Parayan (7 days)']].forEach(function(o){var op=h('option',{value:o[0],text:o[1]});if(o[0]===curKind)op.selected=true;pkSel.append(op)});
  function field(id,label,type,val){var el=h('input',{type:type,value:val||''});F[id]=el;el.id='wf_'+id;return h('div',{class:'f'},h('label',{for:'wf_'+id,text:label}),el)}
  var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Edit Parayan'});
  var delBtn=h('button',{class:'btn danger',type:'button',title:T('Delete'),'aria-label':T('Delete'),style:'padding:6px 9px;line-height:0',onclick:function(){if(!confirm(lang==='gu'?'આખું પારાયણ કાઢી નાખવું છે?':'Delete the whole Parayan ('+list.length+' sessions)?'))return;var ids={};list.forEach(function(x){ids[x.id]=1});state.events=state.events.filter(function(x){return !ids[x.id]});ui.dirty++;modal.remove();render()}});
@@ -2222,7 +2222,7 @@ function openWhole(title,place){
   var nd=F.date.value||first,delta=diff(first,nd),t=F.title.value.trim()||title;
   list.forEach(function(e){e.title=t;e.place=F.place.value.trim();e.shastra=F.shastra.value.trim();e.yajman=F.yajman.value.trim();e.date=addDays(e.date,delta);
    if(e.session==='morning'){e.start=F.mS.value;e.end=F.mE.value}else if(e.session==='evening'){e.start=F.eS.value;e.end=F.eE.value}});
-  var kind=pkSel.value,N=kind==='saptah'?7:5,drop={},have={};
+  var kind=pkSel.value,N=kind==='saptah'?7:kind==='trinah'?3:5,drop={},have={};
   list.forEach(function(e){var di=diff(nd,e.date);if(di>=N||(di===N-1&&e.session==='evening'))drop[e.id]=1;else{have[di+'|'+e.session]=1;e.pk=kind}});
   state.events=state.events.filter(function(x){return !drop[x.id]});
   var base=Date.now(),k=0;
