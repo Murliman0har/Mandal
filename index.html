@@ -1254,7 +1254,7 @@ function openMonth(d0){loadBhuj();var ym=d0.slice(0,7),modal=h('div',{class:'mod
   var dn=lang==='gu'?['સોમ','મંગળ','બુધ','ગુરુ','શુક્ર','શનિ','રવિ']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   var hd=h('div',{style:'display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px'});dn.forEach(function(n){hd.append(h('div',{style:'text-align:center;font-size:12px;font-weight:700;opacity:.8',text:n}))});g.append(hd);
   var days=[],i0;for(i0=0;i0<dow;i0++)days.push(null);for(i0=1;i0<=nd;i0++)days.push(ym+'-'+('0'+i0).slice(-2));while(days.length%7)days.push(null);
-  var pl={},lv={},EXC={katha:1,pothiyatra:1,rest:1,car:1,lunch:1,parayan:1};
+  var pl={},lv={},EXC={katha:1,pothiyatra:1,rest:1,car:1,lunch:1,parayan:1,pravachan:1};
   days.forEach(function(d){if(!d)return;var st=null;try{st=stayFor(d)}catch(x){}pl[d]=st?st.place:'';lv[d]=(state.events||[]).some(function(e){return e.type==='car'&&e.date===d&&evVis(e)})});
   var pr={};(state.events||[]).forEach(function(e){if(e.type!=='parayan'||!e.date||!evVis(e))return;var d=e.date,en=e.endDate&&e.endDate>=e.date?e.endDate:e.date,n=0;while(d<=en&&n<400){pr[d]=1;d=addDays(d,1);n++}});
   var wpct=100/7,colOf=function(n){if(!cmap[n]){var q=0;for(var z in cmap)q++;cmap[n]=cols[q%cols.length]}return cmap[n]};
