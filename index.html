@@ -761,7 +761,8 @@ function tr(x){if(lang!=='gu'||!x)return x;if(PL[x])return PL[x];var m;
 function evTitle(e){if(!e)return '';if(lang==='gu'){var g=String(e.titleGu||'').trim();if(g)return g;var t0=String(e.title||''),r=tr(t0);if(r!==t0)return r;var a=guAuto(t0);return a!==t0?dg(a):t0}return tr(e.title||'')}
 function isShift(e){return !!e&&(e.type==='car'||(e.type==='flight'&&String(e.from||'').trim()!==''&&String(e.to||'').trim()!==''&&nrm(e.from)!==nrm(e.to)))}
 function byFlight(e){return !!e&&(e.type==='flight'||(e.type==='car'&&e.by==='flight'))}
-function evTypeLabel(e){var o=e&&e.type==='other'?String(e.otherLabel||'').trim():'';if(o)return o;if(e&&e.type==='car'&&e.by==='flight')return typeLabel('car')+' \u2708\uFE0F';return typeLabel(e.type)}
+function byTrain(e){return !!e&&e.type==='car'&&e.by==='train'}
+function evTypeLabel(e){var o=e&&e.type==='other'?String(e.otherLabel||'').trim():'';if(o)return o;if(e&&e.type==='car'&&e.by==='flight')return typeLabel('car')+' \u2708\uFE0F';if(byTrain(e))return typeLabel('car')+' \ud83d\ude86';return typeLabel(e.type)}
 function typeLabel(k){if(k==='patotsav')return lang==='gu'?TG.patotsav:'Patotsav';return lang==='gu'&&TG[k]?TG[k]:TYPES[k]||k}
 function carLabel(c){return (lang==='gu'?CG[c]:CARS[c])||''}
 function dayOf(a,b){return lang==='gu'?'દિવસ '+dg(a)+' / '+dg(b):'Day '+a+' of '+b}
@@ -1125,12 +1126,12 @@ var STOVE='<svg viewBox="0 0 80 84" width="84" height="88" aria-hidden="true"><g
 var READER='<svg viewBox="0 0 104 92" width="104" height="92" aria-hidden="true"><ellipse cx="52" cy="85" rx="44" ry="4" fill="#000" opacity=".12"/><rect x="60" y="74" width="34" height="9" rx="2" fill="#8a5a2b"/><rect x="66" y="70" width="4" height="6" fill="#6e4520"/><rect x="84" y="70" width="4" height="6" fill="#6e4520"/><ellipse cx="38" cy="76" rx="27" ry="9" fill="#efe3c3"/><path d="M26 74c0-20 3-34 12-36 9 2 13 16 13 36z" fill="#f08c2e"/><g class="hd"><circle cx="39" cy="27" r="9" fill="#d9a577"/><path d="M30 24c1-9 17-10 19 0-5-3-14-3-19 0z" fill="#3b2a1e"/><rect x="37.5" y="19.5" width="3" height="4" rx="1.4" fill="#c62828"/><circle cx="35.5" cy="29" r="1" fill="#3b2a1e"/><circle cx="42.5" cy="29" r="1" fill="#3b2a1e"/></g><path d="M44 46c8 3 13 6 20 8" stroke="#f08c2e" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="66" cy="56" r="3.6" fill="#d9a577"/><g><polygon points="58,50 76,54 76,70 58,66" fill="#fffaf0" stroke="#b88a4a" stroke-width="1"/><polygon points="76,54 94,50 94,66 76,70" fill="#fffaf0" stroke="#b88a4a" stroke-width="1"/><path d="M61 56l12 2.6M61 60l12 2.6M61 64l12 2.6M79 58.6l12-2.6M79 62.6l12-2.6M79 66l12-2.6" stroke="#b8a37a" stroke-width="1" stroke-linecap="round"/><line x1="76" y1="54" x2="76" y2="70" stroke="#b88a4a" stroke-width="1.5"/></g><g class="pg"><polygon points="76,54 94,50 94,66 76,70" fill="#fffaf0" stroke="#b88a4a" stroke-width="1"/><path d="M79 58.6l12-2.6M79 62.6l12-2.6M79 66l12-2.6" stroke="#b8a37a" stroke-width="1" stroke-linecap="round"/></g><g class="pg pg2"><polygon points="76,54 94,50 94,66 76,70" fill="#fff4dc" stroke="#b88a4a" stroke-width="1"/></g></svg>';
 function KRISHNA(){var d=h('div',{class:'idol'});d.append(h('img',{src:'aarti-sticker.webp',alt:'',loading:'lazy'}));return d}
 function fxEls(t){var f=FX[t],o=[],i;
- if(t==='flight')return [];
+ if(t==='flight')return [];  if(t==='train')return h('div',{class:'carfx','aria-hidden':'true'},h('i',{class:'road'}),h('span',{class:'car'},h('span',{class:'cbob',text:'\u{1F686}'})));
  if(t==='car'||t==='padramani')return h('div',{class:'carfx','aria-hidden':'true'},h('i',{class:'road'}),h('span',{class:'car'},h('span',{class:'cbob',text:'\u{1F697}'})));
  if(t==='pothiyatra')return h('div',{class:'aarti','aria-hidden':'true'},h('div',{class:'orbit'},h('div',{class:'lamp'},h('div',{class:'glow'}),h('div',{class:'flame'},h('div',{class:'core'})),h('div',{class:'wick'}),h('div',{class:'bowl'}))));if(!f){for(i=1;i<=12;i++)o.push(h('i',{class:'spark s'+i,'aria-hidden':'true'}));return o}
  for(i=1;i<=f[1];i++)o.push(h('i',{class:'fx fx-'+t+' f'+i,'aria-hidden':'true',text:f[0]}));return o}
-function flightLine(e,isNow){var p=isNow?+nowPct(e):0;if(!e.from&&!e.to)return null;
- return h('div',{class:'fline'},h('span',{class:'fp',text:trPlace(e.from)||'—'}),h('div',{class:'ftrack'},h('i',{class:'fdone',style:'width:'+p+'%'}),h('span',{class:'fplane'+(isNow?' on':''),style:'left:'+p+'%',text:'✈️'})),h('span',{class:'fp',text:trPlace(e.to)||'—'}))}
+function flightLine(e,isNow,ic){var p=isNow?+nowPct(e):0;if(!e.from&&!e.to)return null;
+ return h('div',{class:'fline'},h('span',{class:'fp',text:trPlace(e.from)||'—'}),h('div',{class:'ftrack'},h('i',{class:'fdone',style:'width:'+p+'%'}),h('span',{class:'fplane'+(isNow?' on':''),style:'left:'+p+'%',text:ic||'✈️'})),h('span',{class:'fp',text:trPlace(e.to)||'—'}))}
 function nowPct(e){var n=new Date(),nm=n.getHours()*60+n.getMinutes()+n.getSeconds()/60,q1=dt(e),st=toMin(q1.start),en=q1.end?toMin(q1.end):st+90;if(st!=null&&en<=st){en+=1440;if(nm<st)nm+=1440}if(st==null||en<=st)return 0;return Math.max(0,Math.min(100,(nm-st)/(en-st)*100)).toFixed(1)}
 var STK={pothiyatra:'aarti-sticker.webp',katha:'katha-sticker.webp',vastu:'vastu-sticker.webp',padramani:'padramani-sticker.webp',pravachan:'pravachan-sticker.webp'},SHK={vastu:'vastu-tile.webp',lunch:'vastu-tile.webp',outing:'outing-tile.webp',car:'shift-bg.webp',sabha:'utsav-tile.webp',rasotsav:'ras-tile.webp',katha:'katha-bg.webp',padramani:'padramani-tile.webp',pravachan:'pravachan-tile.webp',flight:'flight-tile.webp',parayan:'parayan-tile.webp',pothiyatra:'aarti-bg.webp',other:'place-bg.webp'},THM={sabha:'utsav-bg.webp',rasotsav:'utsav-bg.webp',katha:'utsav-bg.webp',parayan:'hero-bg.webp',pravachan:'hero-bg.webp',pothiyatra:'hero-bg.webp',car:'hero-bg.webp',flight:'hero-bg.webp',padramani:'theme-marigold.webp',vastu:'theme-marigold.webp',lunch:'theme-marigold.webp',outing:'theme-marigold.webp',other:'theme-marigold.webp'};
 function showTitle(e){var t=evTitle(e).trim();if(!t)return false;var n=function(x){return String(x).toLowerCase().replace(/[^a-z0-9઀-૿]/g,'')},k=n(t);
@@ -1156,18 +1157,18 @@ function evCard0(e,isNow,isNext){
   add('Portion',e.portion)}
  if(e.type==='katha'||e.type==='vastu')add('Vakta',sName(e.vakta));if(e.type==='pravachan')add(lang==='gu'?'પ્રવક્તા':'Pravakta',sName(e.vakta));
  
- if(byFlight(e)){add('Flight',e.flight)}
+ if(byFlight(e)){add('Flight',e.flight)}if(byTrain(e)&&e.train)add('Train',e.train);
  if(YAJ.indexOf(e.type)>-1&&e.type!=='parayan')add('Yajman',e.yajman);
  if(e.notes)kv.push(h('dt',{text:T('Notes')}),h('dd',{class:'wrapok',text:tr(e.notes)}));
  return h('article',{class:'ev t-'+e.type+(isNow?' now':''),'data-eid':e.id,style:(e.type==='other'&&/^#[0-9a-fA-F]{6}$/.test(e.color||''))?'--c:'+e.color:null},
   STK[e.type]?h('img',{class:'ksticker k-'+e.type+(isNow?' now':''),src:STK[e.type],alt:'','aria-hidden':'true',loading:'lazy'}):null,
-  isNow?fxEls(byFlight(e)?'flight':e.type):null,
+  isNow?fxEls(byFlight(e)?'flight':byTrain(e)?'train':e.type):null,
   h('div',{class:'rail'+(isNow?' prog':'')},isNow?h('i',{class:'fill',style:'width:'+nowPct(e)+'%'}):null,h('b',{text:tl[0]}),tl[1]?h('span',{text:tl[1]}):null,h('span',{class:'rtag',text:evTypeLabel(e)}),e.type==='rest'?h('span',{class:'moon','aria-hidden':'true'}):null,e.type==='pravachan'?h('span',{class:'mtag',text:'⏱ '+dg(durOf(e))+(lang==='gu'?' મિનિટ':' min')}):null,isNow?h('span',{class:'pill now',text:lang==='gu'?'ચાલુ':'ON'}):null),
   h('div',{class:'body'},
    corner,
    isNext?h('div',{class:'top'},h('span',{class:'pill next',text:T('Up next')})):null,
    e.type==='car'?(route(e).trim()?h('div',{class:'title',text:route(e)}):null):((e.type==='parayan'||!showTitle(e))?null:h('div',{class:'title',text:evTitle(e)})),
-   byFlight(e)?flightLine(e,isNow):null,
+   byFlight(e)?flightLine(e,isNow):byTrain(e)?flightLine(e,isNow,'\ud83d\ude86'):null,
    kv.length?h('dl',{class:'kv'},kv):null,
    e.photos&&e.photos.length?picsEl(e):null,
    (ui.canEdit&&canEditEv(e)&&!e.virtual)?h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){openForm(e)}},'Edit'),(e.type==='parayan'&&seriesOf(e).length>1)?h('button',{class:'btn sm',type:'button',onclick:function(){openSeries(e.title,e.place)}},'Vakta & part for all sessions'):null):null));
@@ -1266,7 +1267,7 @@ function openMonth(d0){loadBhuj();var ym=d0.slice(0,7),modal=h('div',{class:'mod
   var pr={},prp={};evsOf().forEach(function(e){if(e.type!=='parayan'||!e.date)return;var d=e.date,en=e.endDate&&e.endDate>=e.date?e.endDate:e.date,n=0;while(d<=en&&n<400){pr[d]=1;prp[d]=String(e.place||'').trim()||prp[d]||'';d=addDays(d,1);n++}});
   var wpct=100/7,colOf=function(n){if(!cmap[n]){var q=0;for(var z in cmap)q++;cmap[n]=cols[q%cols.length]}return cmap[n]};
   for(var r=0;r<days.length/7;r++){var row=days.slice(r*7,r*7+7),hasP=false,wk=h('div',{style:'position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px;min-height:96px'});
-   var sl=[],ico={};row.forEach(function(d){if(!d){sl.push('','');return}var A=pl[d],B=pl[d];if(lv[d]){var ev0=evsOf().filter(function(e){return isShift(e)&&e.date===d&&(e.from||'').trim()&&(e.to||'').trim()&&nrm(e.from)!==nrm(e.to)})[0];if(ev0){A=canon(ev0.from.trim());B=canon(ev0.to.trim());ico[d]=byFlight(ev0)?'\u2708\uFE0F':'\ud83d\ude97'}}sl.push(A,B)});
+   var sl=[],ico={};row.forEach(function(d){if(!d){sl.push('','');return}var A=pl[d],B=pl[d];if(lv[d]){var ev0=evsOf().filter(function(e){return isShift(e)&&e.date===d&&(e.from||'').trim()&&(e.to||'').trim()&&nrm(e.from)!==nrm(e.to)})[0];if(ev0){A=canon(ev0.from.trim());B=canon(ev0.to.trim());ico[d]=byFlight(ev0)?'\u2708\uFE0F':byTrain(ev0)?'\ud83d\ude86':'\ud83d\ude97'}}sl.push(A,B)});
    var sk=sl.map(function(n,i){var d=row[i>>1];if(!n||!d||!pr[d])return n;if(i%2&&!pr[addDays(d,1)])return n;var pp=prp[d];if(pp&&canon(pp)!==n)return n;return n+'\u0001P'}),isM=function(i){return !!sk[i]&&sk[i]!==sl[i]};
    hasP=row.some(function(d,ix){return !!d&&!!pr[d]&&!isM(ix*2)});
    row.forEach(function(d){if(!d){wk.append(h('div'));return}
@@ -2098,7 +2099,7 @@ function openForm(ev){
   grp('parayan',[field('session',T('Session'),sel([['',T('Not set')],['morning',T('Morning')],['evening',T('Evening')]],e.session)),field('vakta',T('Vakta leading'),sel(saintOpts,e.vakta),vplus('vakta')),field('shastra',T('Shastra'),inp('shastra','text',e.shastra)),field('portion',T('Part of the Shastra'),inp('portion','text',e.portion)),partBox]),
   grp('kat',[field('kvakta',T('Vakta'),sel(saintOpts,e.vakta),vplus('kvakta'))]),
   grp('yajman',[field('yajman',T('Yajman'),inp('yajman','text',e.yajman))]),
-  grp('shift',[h('div',{class:'two'},field('from',T('Shifting from'),inp('from','text',e.from)),field('to',T('Shifting to'),inp('to','text',e.to))),field('by',T('Travel by'),(function(){var b=sel([['','Car'],['flight','Flight']],e.by||'');b.onchange=function(){sync2()};return b})()),field('flight2',T('Flight number'),inp('flight2','text',e.type==='car'?e.flight:''))]),
+  grp('shift',[h('div',{class:'two'},field('from',T('Shifting from'),inp('from','text',e.from)),field('to',T('Shifting to'),inp('to','text',e.to))),field('by',T('Travel by'),(function(){var b=sel([['','Car'],['flight','Flight'],['train','Train']],e.by||'');b.onchange=function(){sync2()};return b})()),field('flight2',T('Flight number'),inp('flight2','text',e.type==='car'&&e.by==='flight'?e.flight:'')),field('train2',T('Train number'),inp('train2','text',e.type==='car'&&e.by==='train'?e.train:''))]),
   grp('ride',[h('div',{class:'two'},field('driver',T('Driver'),inp('driver','text',e.driver)),field('phone',T('Driver contact number'),inp('phone','tel',e.phone))),carsBox]),
   grp('flight',[field('flight',T('Flight number'),inp('flight','text',e.flight)),h('div',{class:'two'},field('from2',T('From'),inp('from2','text',e.from)),field('to2',T('To'),inp('to2','text',e.to)))]),
   saintsBox,
@@ -2106,7 +2107,7 @@ function openForm(ev){
   pics,
   h('div',{class:'row',style:'justify-content:space-between'},
    h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel')))));
- function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight';if(F.by&&F.flight2)wrap(F.flight2).hidden=!(t==='car'&&F.by.value==='flight')}
+ function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight';if(F.by&&F.flight2)wrap(F.flight2).hidden=!(t==='car'&&F.by.value==='flight');if(F.by&&F.train2)wrap(F.train2).hidden=!(t==='car'&&F.by.value==='train')}
  function wrap(el){return el.parentNode}
  function isSer(){return isNew&&typeSel.value==='parayan'&&pkindSel.value!=='one'}
  function sync2(){sync();var t=typeSel.value,ser=isSer();
@@ -2156,7 +2157,7 @@ function openForm(ev){
   e.cars=(DRV.indexOf(typeSel.value)<0||typeSel.value==='pravachan')?[]:(e.cars||[]).map(function(c){return {driver:(c.driver||'').trim(),saints:c.saints.filter(function(i){return e.saints.indexOf(i)>-1})}}).filter(function(c){return c.driver||c.saints.length});
   e.session=F.session.value;e.vakta=F.vakta.value;if(t==='katha'||t==='vastu'||t==='pravachan')e.vakta=F.kvakta.value;e.shastra=F.shastra.value.trim();e.portion=F.portion.value.trim();if(pEdit){var pa=F.pA.value.trim(),ps=parseInt(F.pS.value,10),pe=parseInt(F.pE.value,10),pn=isNaN(pe)?'':(!isNaN(ps)&&pe>ps?ps+'-'+pe:String(pe));e.portion=(pa+' '+pn).trim();e.pname=pa;if(!isNaN(ps))e.pa=ps;else delete e.pa;if(!isNaN(pe))e.pb=pe;else delete e.pb}
   e.yajman=F.yajman.value.trim();e.driver=F.driver.value.trim();e.phone=F.phone.value.trim();e.flight=F.flight.value.trim();
-  if(t==='car'){e.from=F.from.value.trim();e.to=F.to.value.trim();e.title=route(e);e.endDate='';if(F.by&&F.by.value==='flight'){e.by='flight';e.flight=F.flight2.value.trim()}else{delete e.by;e.flight=''}}else if(t==='flight'){e.from=F.from2.value.trim();e.to=F.to2.value.trim()}
+  if(t==='car'){e.from=F.from.value.trim();e.to=F.to.value.trim();e.title=route(e);e.endDate='';if(F.by&&F.by.value==='flight'){e.by='flight';e.flight=F.flight2.value.trim();delete e.train}else if(F.by&&F.by.value==='train'){e.by='train';e.flight='';e.train=F.train2.value.trim()}else{delete e.by;e.flight='';delete e.train}}else if(t==='flight'){e.from=F.from2.value.trim();e.to=F.to2.value.trim()}
   if(!e.date){F.date.focus();return}
   if(!canEditDate(e.date)){alert(lang==='gu'?'આ તારીખ તમારી યાત્રાની બહાર છે.':'This date is outside the tours you can edit. Pick a date inside your tour.');F.date.focus();return}
   if(t==='pravachan'){e.endDate='';e.dur=+F.dur.value||10;if(e.start){var sm=toMin(e.start),em=Math.min(sm+e.dur,1439);e.end=String(Math.floor(em/60)).padStart(2,'0')+':'+String(em%60).padStart(2,'0')}else e.end=''}
