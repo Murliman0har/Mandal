@@ -1213,7 +1213,7 @@ function openWhere(d,cur){
   h('div',{class:'row',style:'justify-content:space-between'},
    h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},'Done'),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},'Cancel')),
    isNew?null:h('button',{class:'btn danger',type:'button',onclick:function(){state.dayWhere=(state.dayWhere||[]).filter(function(z){return z.id!==w.id});ui.dirty++;modal.remove();render()}},'Remove')));
- modal.append(form);document.body.append(modal);backable(modal)}
+ modal.append(form);document.body.append(modal);backable(modal);calFields(F,['start','end'],null)}
 
 // A saint added to one of a tour's events that day is with that tour that day, even if the tour's own saint list does not include them.
 function inTourEvent(t,i,d){return (state.events||[]).some(function(e){return e.tour===t.id&&(e.saints||[]).indexOf(i)>-1&&e.date<=d&&d<=(e.endDate||e.date)})}
@@ -1248,6 +1248,7 @@ function whereEyeEls(d,st,ovF,ovFIds,sOn){
   h('div',{class:'row',style:'gap:6px;flex-wrap:wrap'},places.map(function(x){var on=chosen===x;return h('button',{class:'chip'+(on?' hl':''),type:'button','aria-pressed':on?'true':'false',onclick:function(){ui.wherePick=on?'':x.l;render()}},trPlace(x.l)+(x.tour?' · '+x.tour:'')+' ('+dg(x.ids.length)+')')})),
   chosen?h('div',{style:'display:flex;flex-direction:column;gap:4px'},chosen.ids.map(function(i){return h('div',{class:'meta',style:'font-weight:600',text:sName(i)})})):h('p',{class:'note',style:'margin:0',text:lang==='gu'?'સંતોની યાદી જોવા સ્થળ પર ટેપ કરો':'Tap a place to see its saints'}))]}
 
+function calFields(F,keys,t){keys.forEach(function(k){var el=F[k];if(!el)return;el.readOnly=true;el.style.cursor='pointer';el.addEventListener('click',function(ev){ev.preventDefault();openMonth(el.value||ui.date,{tour:t||null,sel:el.value,onPick:function(d){el.value=d;el.dispatchEvent(new Event('change',{bubbles:true}))}})})})}
 function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;loadBhuj();var ym=d0.slice(0,7),modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Calendar'}),ct=(opts&&opts.tour)||(function(){var ts=visT(),one=selTours();if(one.length===1)return one[0];var m=ts.filter(function(t){return t.start<=d0&&d0<=t.end&&(t.saints||[]).indexOf(ME)>-1}).sort(function(a,b){return diff(a.start,a.end)-diff(b.start,b.end)})[0];return m||ts.filter(function(t){return t.start<=d0&&d0<=t.end})[0]||null})(),cols=['#e8903a','#7a5af0','#2f9e8f','#d4546a','#4a8fd0','#a0802f','#6a8f3a'],cmap={};
  var box=h('div',{class:'form',style:'width:100%;max-width:560px;padding:10px'});
  function draw(){box.innerHTML='';var y=+ym.slice(0,4),m=+ym.slice(5,7),first=ym+'-01',dow=(new Date(first+'T00:00:00').getDay()+6)%7,nd=new Date(y,m,0).getDate();
@@ -1563,7 +1564,7 @@ function openTour(t){
   h('div',{class:'f'},h('span',{class:'lab',text:'કર્તવ્ય (Roles)'}),h('p',{class:'note',style:'margin:0',text:'Tap the roles of each saint on this tour. A saint can have several. Only one Mahant. Tap + to add any other kriya. Saints with Vakta appear in the Vakta selection on the tour dates.'}),rBox),
   h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel'))));
  fillR();ready=true;checks.addEventListener('change',function(){fillR()});
- modal.append(form);document.body.append(modal);backable(modal);F.name.focus()}
+ modal.append(form);document.body.append(modal);backable(modal);calFields(F,['start','end'],null);F.name.focus()}
 function modeVal(l,k){var c={},best='',bn=0;l.forEach(function(x){var v=x[k]||'';c[v]=(c[v]||0)+1;if(c[v]>bn){bn=c[v];best=v}});return best}
 // After a mandir's dates move, bring its daily programs (Aarti Niyam, Katha) in line with its new days: drop days outside, add days that are new.
 function resyncDays(t,st){var tags={};state.events.forEach(function(x){if(x.auto&&x.auto.indexOf(st.id+':')===0&&x.auto!==st.id+':shift')tags[x.auto]=1});
@@ -1741,7 +1742,7 @@ function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s
   vkBox['2'],
   (!isNew&&oddDays)?h('label',{style:'display:flex;gap:8px;align-items:flex-start;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px'},ovrCk,'Apply these times to every day, including '+oddDays+' program'+(oddDays===1?'':'s')+' I changed by hand'):null,
   h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel'))));
- modal.append(form);dis();vkInit();document.body.append(modal);backable(modal);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
+ modal.append(form);dis();vkInit();document.body.append(modal);backable(modal);calFields(F,['start','end'],t);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
 
 var SUMORDER=['parayan','katha','padramani','vastu','sabha','rasotsav','pravachan','outing','flight','car','other'];
 function rangeLabel(e){return e.endDate&&e.endDate!==e.date?fmt(e.date)+' – '+fmt(e.endDate):fmt(e.date)}
@@ -2241,7 +2242,7 @@ function openWhole(title,place){
   h('div',{class:'two'},field('eS','Evening start','time',ev.start),field('eE','Evening end','time',ev.end)),
   h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel')),
    h('button',{class:'btn',type:'button',onclick:function(){modal.remove();openSeries(title,place)}},'Vakta & part')));
- modal.append(form);document.body.append(modal);backable(modal);F.title.focus()}
+ modal.append(form);document.body.append(modal);backable(modal);calFields(F,['date'],null);F.title.focus()}
 // Read-only list of every session of a parayan (date, vakta with his running count, part of the shastra, status).
 function showVaktaList(e){
  if(document.querySelector('.modal.vsh'))return;
