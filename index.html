@@ -757,7 +757,9 @@ function tr(x){if(lang!=='gu'||!x)return x;if(PL[x])return PL[x];var m;
  if((m=/^(\S+) (Parayan|Patotsav)$/.exec(x)))return trp(m[1])+' '+PL[m[2]];
  return x}
 function evTitle(e){if(!e)return '';if(lang==='gu'){var g=String(e.titleGu||'').trim();if(g)return g;var t0=String(e.title||''),r=tr(t0);if(r!==t0)return r;var a=guAuto(t0);return a!==t0?dg(a):t0}return tr(e.title||'')}
-function evTypeLabel(e){var o=e&&e.type==='other'?String(e.otherLabel||'').trim():'';return o||typeLabel(e.type)}
+function isShift(e){return !!e&&(e.type==='car'||(e.type==='flight'&&String(e.from||'').trim()!==''&&String(e.to||'').trim()!==''&&nrm(e.from)!==nrm(e.to)))}
+function byFlight(e){return !!e&&(e.type==='flight'||(e.type==='car'&&e.by==='flight'))}
+function evTypeLabel(e){var o=e&&e.type==='other'?String(e.otherLabel||'').trim():'';if(o)return o;if(e&&e.type==='car'&&e.by==='flight')return typeLabel('car')+' \u2708\uFE0F';return typeLabel(e.type)}
 function typeLabel(k){if(k==='patotsav')return lang==='gu'?TG.patotsav:'Patotsav';return lang==='gu'&&TG[k]?TG[k]:TYPES[k]||k}
 function carLabel(c){return (lang==='gu'?CG[c]:CARS[c])||''}
 function dayOf(a,b){return lang==='gu'?'દિવસ '+dg(a)+' / '+dg(b):'Day '+a+' of '+b}
@@ -803,7 +805,7 @@ function snapStaySaints(t){var by={};(t.stays||[]).forEach(function(x){by[x.id]=
 function applyStaySaints(t,snap){var by={};(t.stays||[]).forEach(function(x){by[x.id]=x});snap.forEach(function(r){var x=by[r.e.auto.split(':')[0]];if(!x)return;var cur=r.e.saints||[];if(r.was.length===cur.length&&r.was.every(function(z){return cur.indexOf(z)>-1}))r.e.saints=stSaints(t,x,r.e.date)})}
 // When a mandir that only some saints were at finishes, those saints rejoin the others at the next mandir: a Mandir shift is booked for them automatically (on the day they leave).
 // Another group split off the day this mandir started: the saints who stayed on the route get their own Mandir shift into it (booked automatically, editable).
-function syncSplitArrivals(t){(t.stays||[]).forEach(function(y){var ex0=!!(y.saints&&y.saints.length);if(state.events.some(function(e){return e.auto===y.id+':shift'||(e.tour===t.id&&e.type==='car'&&nrm(e.to)===nrm(y.place)&&e.date>=addDays(y.start,-1)&&e.date<=y.start)}))return;
+function syncSplitArrivals(t){(t.stays||[]).forEach(function(y){var ex0=!!(y.saints&&y.saints.length);if(state.events.some(function(e){return e.auto===y.id+':shift'||(e.tour===t.id&&isShift(e)&&nrm(e.to)===nrm(y.place)&&e.date>=addDays(y.start,-1)&&e.date<=y.start)}))return;
   var split=ex0||(t.stays||[]).some(function(x){return x.id!==y.id&&x.saints&&x.saints.length&&nrm(x.place)!==nrm(y.place)&&x.start<=y.start&&y.start<=x.end});if(!split)return;
   var p=prevStayOf(t,y);if(!p||nrm(p.place)===nrm(y.place))return;
   state.events.push({id:'e'+Date.now()+'sa'+y.id,type:'car',title:p.place+' to '+y.place,endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:y.id+':shift',start:'08:00',end:'08:30',date:p.end<y.start?p.end:y.start,from:p.place,to:y.place,place:y.place,tour:t.id,saints:stSaints(t,y,y.start)})})}
@@ -829,7 +831,7 @@ function syncRejoins(t){syncSplitArrivals(t);pruneAwayShifts(t);var want={},k=0;
 function shiftStay(d,base,tours,live,who){var vid={};(tours||viewTours()).forEach(function(t){vid[t.id]=1});
  // Only shifts of the tour this stay belongs to count (an untagged shift belongs to the tour that owns its date).
  var own=base&&visT().find(function(t){return (t.stays||[]).indexOf(base)>-1});if(own){vid={};vid[own.id]=1}var from=base?base.start:'',nm0=new Date(),nowM=nm0.getHours()*60+nm0.getMinutes();
- var sh=(state.events||[]).filter(function(e){return e.type==='car'&&(e.to||'').trim()&&(e.date<d||(live&&e.date===d&&d===today()&&toMin(e.start)!=null&&toMin(e.start)<=nowM))&&e.date>=from&&!!vid[ownerTour(e)]&&(!who||!(e.saints||[]).length||e.saints.indexOf(who)>-1)&&evVis(e)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.start||'')<(b.start||'')?-1:1}).pop();
+ var sh=(state.events||[]).filter(function(e){return isShift(e)&&(e.to||'').trim()&&(e.date<d||(live&&e.date===d&&d===today()&&toMin(e.start)!=null&&toMin(e.start)<=nowM))&&e.date>=from&&!!vid[ownerTour(e)]&&(!who||!(e.saints||[]).length||e.saints.indexOf(who)>-1)&&evVis(e)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.start||'')<(b.start||'')?-1:1}).pop();
  if(!sh)return base;var q=nrm(sh.to),all=[];visT().forEach(function(t){(t.stays||[]).forEach(function(x){all.push(x)})});
  var m=all.filter(function(x){var w=nrm(x.place);return w&&(w===q||q.indexOf(w)===0||w.indexOf(q)===0)}).sort(function(a,b){return Math.abs(diff(a.start,d))-Math.abs(diff(b.start,d))})[0];
  if(base&&m&&nrm(m.place)===nrm(base.place))return base;
@@ -1152,18 +1154,18 @@ function evCard0(e,isNow,isNext){
   add('Portion',e.portion)}
  if(e.type==='katha'||e.type==='vastu')add('Vakta',sName(e.vakta));if(e.type==='pravachan')add(lang==='gu'?'પ્રવક્તા':'Pravakta',sName(e.vakta));
  
- if(e.type==='flight'){add('Flight',e.flight)}
+ if(byFlight(e)){add('Flight',e.flight)}
  if(YAJ.indexOf(e.type)>-1&&e.type!=='parayan')add('Yajman',e.yajman);
  if(e.notes)kv.push(h('dt',{text:T('Notes')}),h('dd',{class:'wrapok',text:tr(e.notes)}));
  return h('article',{class:'ev t-'+e.type+(isNow?' now':''),'data-eid':e.id,style:(e.type==='other'&&/^#[0-9a-fA-F]{6}$/.test(e.color||''))?'--c:'+e.color:null},
   STK[e.type]?h('img',{class:'ksticker k-'+e.type+(isNow?' now':''),src:STK[e.type],alt:'','aria-hidden':'true',loading:'lazy'}):null,
-  isNow?fxEls(e.type):null,
+  isNow?fxEls(byFlight(e)?'flight':e.type):null,
   h('div',{class:'rail'+(isNow?' prog':'')},isNow?h('i',{class:'fill',style:'width:'+nowPct(e)+'%'}):null,h('b',{text:tl[0]}),tl[1]?h('span',{text:tl[1]}):null,h('span',{class:'rtag',text:evTypeLabel(e)}),e.type==='rest'?h('span',{class:'moon','aria-hidden':'true'}):null,e.type==='pravachan'?h('span',{class:'mtag',text:'⏱ '+dg(durOf(e))+(lang==='gu'?' મિનિટ':' min')}):null,isNow?h('span',{class:'pill now',text:lang==='gu'?'ચાલુ':'ON'}):null),
   h('div',{class:'body'},
    corner,
    isNext?h('div',{class:'top'},h('span',{class:'pill next',text:T('Up next')})):null,
    e.type==='car'?(route(e).trim()?h('div',{class:'title',text:route(e)}):null):((e.type==='parayan'||!showTitle(e))?null:h('div',{class:'title',text:evTitle(e)})),
-   e.type==='flight'?flightLine(e,isNow):null,
+   byFlight(e)?flightLine(e,isNow):null,
    kv.length?h('dl',{class:'kv'},kv):null,
    e.photos&&e.photos.length?picsEl(e):null,
    (ui.canEdit&&canEditEv(e)&&!e.virtual)?h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){openForm(e)}},'Edit'),(e.type==='parayan'&&seriesOf(e).length>1)?h('button',{class:'btn sm',type:'button',onclick:function(){openSeries(e.title,e.place)}},'Vakta & part for all sessions'):null):null));
@@ -1220,7 +1222,7 @@ function whereEyeEls(d,st,ovF,ovFIds,sOn){
  rest.forEach(function(i){var best=null,bl=1e9;visT().forEach(function(t){if(t.start<=d&&d<=t.end&&((t.saints||[]).indexOf(i)>-1||inTourEvent(t,i,d))){var l=diff(t.start,t.end),sy=tourStay(t,d,i);if(sy&&l<bl){bl=l;best=sy}}});put(i,best?best.place:st.place,'')});
  function liveAt(i){if(d!==today())return null;var n0=new Date(),nm=n0.getHours()*60+n0.getMinutes();
   var e=(state.events||[]).filter(function(e){return (e.type==='outing'||e.type==='car'||e.type==='other'||e.type==='flight')&&e.date===d&&(e.saints||[]).indexOf(i)>-1&&evVis(e)&&toMin(e.start)!=null&&toMin(e.start)<=nm&&nm<(toMin(e.end)!=null?toMin(e.end):toMin(e.start)+60)}).pop();
-  if(!e)return null;return e.type==='car'?(T('On the way to')+' '+(e.to||e.place||'')).trim():(e.title||e.place||'').trim()||null}
+  if(!e)return null;return isShift(e)?(T('On the way to')+' '+(e.to||e.place||'')).trim():(e.title||e.place||'').trim()||null}
  function put(i,lab,tn){if(SA[i])return;var lv=liveAt(i);if(lv){lab=lv;tn=''}var w=whereOn(d).find(function(z){return (z.saints||[]).indexOf(i)>-1&&diff(z.start,z.end||z.start)<30});if(w){lab=w.place;tn=''}var g=places.find(function(x){return x.l===lab&&(x.tour||'')===(tn||'')});if(!g){g={l:lab,ids:[],stay:false,tour:tn||''};places.push(g)}if(g.ids.indexOf(i)<0)g.ids.push(i)}
  // Saints who are away on a shorter tour running inside the tour being viewed (e.g. London inside Anjar).
  viewTours().forEach(function(t){if(!(t.start<=d&&d<=t.end))return;var l=diff(t.start,t.end);visT().forEach(function(u){if(u.id===t.id||!(u.start<=d&&d<=u.end)||diff(u.start,u.end)>=l)return;
@@ -1258,7 +1260,7 @@ function openMonth(d0){loadBhuj();var ym=d0.slice(0,7),modal=h('div',{class:'mod
   var days=[],i0;for(i0=0;i0<dow;i0++)days.push(null);for(i0=1;i0<=nd;i0++)days.push(ym+'-'+('0'+i0).slice(-2));while(days.length%7)days.push(null);
   var cn0=function(x){return nrm(x).replace(/mandir|temple|\u0aae\u0a82\u0aa6\u0abf\u0ab0/g,'').replace(/\s+/g,'')},canon=function(nm){var c=cn0(nm);if(!c||!ct)return nm;var m=(ct.stays||[]).filter(function(x){var k=cn0(x.place);return k&&(k===c||(Math.min(k.length,c.length)>=4&&(k.indexOf(c)===0||c.indexOf(k)===0)))})[0];return m?m.place:nm};
   var evsOf=function(){return (state.events||[]).filter(function(e){return evVis(e)&&(!ct||ownerTour(e)===ct.id)})},pl={},lv={},EXC={katha:1,pothiyatra:1,rest:1,car:1,lunch:1,parayan:1,pravachan:1};
-  days.forEach(function(d){if(!d)return;var st=null;try{st=ct&&ct.start<=d&&d<=ct.end?tourStay(ct,d,ME):null}catch(x){}pl[d]=st?st.place:'';lv[d]=evsOf().some(function(e){return e.type==='car'&&e.date===d})});
+  days.forEach(function(d){if(!d)return;var st=null;try{st=ct&&ct.start<=d&&d<=ct.end?tourStay(ct,d,ME):null}catch(x){}pl[d]=st?st.place:'';lv[d]=evsOf().some(function(e){return isShift(e)&&e.date===d})});
   var pr={};evsOf().forEach(function(e){if(e.type!=='parayan'||!e.date)return;var d=e.date,en=e.endDate&&e.endDate>=e.date?e.endDate:e.date,n=0;while(d<=en&&n<400){pr[d]=1;d=addDays(d,1);n++}});
   var wpct=100/7,colOf=function(n){if(!cmap[n]){var q=0;for(var z in cmap)q++;cmap[n]=cols[q%cols.length]}return cmap[n]};
   for(var r=0;r<days.length/7;r++){var row=days.slice(r*7,r*7+7),hasP=row.some(function(d){return d&&pr[d]}),wk=h('div',{style:'position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px;min-height:96px'});
@@ -1273,7 +1275,7 @@ function openMonth(d0){loadBhuj();var ym=d0.slice(0,7),modal=h('div',{class:'mod
    var runs=function(f){var out=[],c=null;row.forEach(function(d,ix){var v=d?f(d):'';if(v&&c&&c.v===v&&c.e===ix-1){c.e=ix}else if(v){c={v:v,s:ix,e:ix};out.push(c)}else c=null});return out};
    runs(lab).forEach(function(u){wk.append(h('div',{style:'position:absolute;top:3px;height:14px;border-radius:4px;background:#f3e3bf;color:#6b4a0a;font-size:9px;font-weight:700;text-align:center;line-height:14px;box-sizing:border-box;overflow:hidden;white-space:nowrap;pointer-events:none;left:calc('+(u.s*wpct)+'% + 1px);width:calc('+((u.e-u.s+1)*wpct)+'% - 3px)',text:u.v}))});
    var nextDay=function(d){var n=addDays(d,1);return pl[n]!==undefined?n:null};
-   var sl=[];row.forEach(function(d){if(!d){sl.push('','');return}var A=pl[d],B=pl[d];if(lv[d]){var ev0=evsOf().filter(function(e){return e.type==='car'&&e.date===d&&(e.from||'').trim()&&(e.to||'').trim()&&nrm(e.from)!==nrm(e.to)})[0];if(ev0){A=canon(ev0.from.trim());B=canon(ev0.to.trim())}}sl.push(A,B)});
+   var sl=[];row.forEach(function(d){if(!d){sl.push('','');return}var A=pl[d],B=pl[d];if(lv[d]){var ev0=evsOf().filter(function(e){return isShift(e)&&e.date===d&&(e.from||'').trim()&&(e.to||'').trim()&&nrm(e.from)!==nrm(e.to)})[0];if(ev0){A=canon(ev0.from.trim());B=canon(ev0.to.trim())}}sl.push(A,B)});
    var q0=0;while(q0<sl.length){if(!sl[q0]){q0++;continue}var q1=q0;while(q1+1<sl.length&&sl[q1+1]===sl[q0])q1++;
     (function(a,b){wk.append(h('div',{style:'position:absolute;top:19px;height:17px;border-radius:5px;color:#fff;font-size:10px;font-weight:700;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-align:center;line-height:17px;pointer-events:none;background:'+colOf(sl[a])+';left:calc('+(a/2*wpct)+'% + 1px);width:calc('+((b-a+1)/2*wpct)+'% - 3px)',text:sl[a]}))})(q0,q1);q0=q1+1}
    row.forEach(function(d,ix){if(d&&sl[ix*2]&&sl[ix*2+1]&&sl[ix*2]!==sl[ix*2+1])wk.append(h('div',{style:'position:absolute;top:17px;width:21px;height:21px;margin-left:-10.5px;border-radius:50%;background:#fff;border:2px solid #222;font-size:12px;line-height:17px;text-align:center;box-sizing:border-box;pointer-events:none;left:'+((ix+0.5)*wpct)+'%',text:'\ud83e\uddf3'}))});
@@ -1323,7 +1325,7 @@ function dayView(){
  evs=evs.filter(function(e){return adays.indexOf(e)<0});var carry={};if(d===today()){var nm0=new Date().getHours()*60+new Date().getMinutes();evsOnView(addDays(d,-1)).forEach(function(e){if(e.endDate)return;var q=dt(e),a0=toMin(q.start),z0=q.end?toMin(q.end):null;if(a0==null||z0==null||z0>a0)return;if(nm0<z0&&evs.indexOf(e)<0){carry[e.id]=1;evs.unshift(e)}})};
  // A timed Mandir shift whose From and To are two of the tour's mandirs decides the top card that day, even when the stay dates do not overlap: before its start time the card shows the From mandir, from then on the To mandir.
  var shOv=null;
- (function(){var ce=evs.find(function(e){return e.type==='car'&&e.from&&e.to&&toMin(dt(e).start)!=null});if(!ce||!st)return;var vs0=viewStays(),mt=function(x,pl){var q=nrm(pl),w=nrm(x.place);return !!q&&!!w&&(w===q||q.indexOf(w)===0||w.indexOf(q)===0)},A=mt(st,ce.from)?st:vs0.find(function(x){return mt(x,ce.from)&&x.start<=d&&d<=x.end}),B=vs0.filter(function(x){return mt(x,ce.to)&&x.start>=d}).sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0})[0]||vs0.filter(function(x){return mt(x,ce.to)&&x.start<d}).sort(function(a,b){return a.start<b.start?1:-1})[0];if(A&&B&&A!==B&&nrm(A.place)!==nrm(B.place)&&nrm(st.place)!==nrm(B.place))shOv={A:A,B:B}})();
+ (function(){var ce=evs.find(function(e){return isShift(e)&&e.from&&e.to&&toMin(dt(e).start)!=null});if(!ce||!st)return;var vs0=viewStays(),mt=function(x,pl){var q=nrm(pl),w=nrm(x.place);return !!q&&!!w&&(w===q||q.indexOf(w)===0||w.indexOf(q)===0)},A=mt(st,ce.from)?st:vs0.find(function(x){return mt(x,ce.from)&&x.start<=d&&d<=x.end}),B=vs0.filter(function(x){return mt(x,ce.to)&&x.start>=d}).sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0})[0]||vs0.filter(function(x){return mt(x,ce.to)&&x.start<d}).sort(function(a,b){return a.start<b.start?1:-1})[0];if(A&&B&&A!==B&&nrm(A.place)!==nrm(B.place)&&nrm(st.place)!==nrm(B.place))shOv={A:A,B:B}})();
  if(shOv)st=shOv.B;
  if(st||prs.length||adays.length){var meta=[];
   if(st){var n=diff(st.start,st.end)+1,k=diff(st.start,d)+1,tr0=visT().find(function(x){return (x.stays||[]).indexOf(st)>-1});
@@ -1342,7 +1344,7 @@ function dayView(){
      bits.length?h('span',{class:'meta',text:bits.join(' \u00b7 ')}):null,
      (ui.canEdit&&!scoped()&&canEditDate(r.date||ui.date)&&canEditSer(r))?h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){openWhole(r.title,r.place)}},lang==='gu'?'આખું પારાયણ સુધારો':(r.n>1?'Edit Parayan (Day 1 to '+r.n+')':'Edit Parayan'))):null)},prsFrom=shiftFrom?prs.filter(function(r){return r.place?nrm(r.place)===nrm(shiftFrom.place):(r.f<d&&r.f>=shiftFrom.start)}):[],prsTo=shiftFrom?prs.filter(function(r){return prsFrom.indexOf(r)<0}):prs;
   // Shift day, viewing today: before the Mandir shift time the card shows only the mandir we are leaving; from that time on, only the next mandir.
-  var shEv=shiftFrom?evs.find(function(e){return e.type==='car'&&toMin(dt(e).start)!=null}):null,shMin=shEv?toMin(dt(shEv).start):null,nowM=new Date().getHours()*60+new Date().getMinutes(),
+  var shEv=shiftFrom?evs.find(function(e){return isShift(e)&&toMin(dt(e).start)!=null}):null,shMin=shEv?toMin(dt(shEv).start):null,nowM=new Date().getHours()*60+new Date().getMinutes(),
    shMode=(shiftFrom&&shMin!=null&&d===today())?(nowM>=shMin?'to':'from'):'both';
   if(shMode==='from')meta=[trPlace(shiftFrom.region),gu?'આજે '+trPlace(st.place)+' તરફ પ્રસ્થાન':'Moving to '+st.place+' today'].filter(Boolean);
   root.append(h('div',{class:'place pat',style:'position:relative'},st?h('div',{class:'meta',text:(function(){var ct=curTour();return ct&&ct.private?tn(ct):T('Where we are')})()}):null,st?whereEyeEls(d,st,ovF,ovFIds,sOn):null,
@@ -1357,7 +1359,7 @@ function dayView(){
      (ui.canEdit&&canEditEv(e))?h('button',{class:'btn sm',type:'button',onclick:function(){openForm(e)}},'Edit'):null)}),
    (st&&ui.canEdit&&!scoped()&&canEditDate(d))?h('div',{class:'row',style:'margin-top:6px'},(function(){var ot=viewTours().filter(function(t){return(t.stays||[]).some(function(x){return x.id===st.id})})[0];return ot&&canEditTour(ot)?h('button',{class:'btn sm',type:'button',style:'font-weight:700',onclick:function(){openStay(ot,st)}},lang==='gu'?'ફેરફાર':'Edit'):null})(),h('button',{class:'btn sm',type:'button','aria-label':'Change where saints are',title:'Change where saints are',onclick:function(){openWhere(d,null)}},lang==='gu'?'કેટલાક સંતો અન્યત્ર':'Some saints elsewhere'),whereOn(d).map(function(w){return h('button',{class:'btn sm',type:'button',onclick:function(){openWhere(d,w)}},'Edit · '+trPlace(w.place)+' ('+(w.saints||[]).length+')')})):null));}
 
- if(shiftFrom&&!evs.some(function(e){return e.type==='car'}))evs.unshift({id:'shift-'+d,type:'car',date:d,from:shiftFrom.place,to:shiftFrom&&stayFor(d)?stayFor(d).place:'',place:stayFor(d)?stayFor(d).place:'',title:'',saints:[],virtual:true});
+ if(shiftFrom&&!evs.some(function(e){return isShift(e)}))evs.unshift({id:'shift-'+d,type:'car',date:d,from:shiftFrom.place,to:shiftFrom&&stayFor(d)?stayFor(d).place:'',place:stayFor(d)?stayFor(d).place:'',title:'',saints:[],virtual:true});
  // Shift day: the mandir we leave keeps its Aarti / Katha only until the shift time; the next mandir shows its own from the arrival time (nothing if it has none set).
  (function(){var ce=evs.find(function(e){return e.type==='car'&&/:shift$/.test(e.auto||'')&&toMin(dt(e).start)!=null});if(!ce)return;
   var ot=visT().find(function(x){return x.id===ce.tour}),ss=ot?(ot.stays||[]).slice().sort(function(a,b){return a.start<b.start?-1:1}):[],bi=ss.findIndex(function(x){return ce.auto===x.id+':shift'});if(bi<1)return;
@@ -1654,7 +1656,7 @@ function openStay(t,s){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s
   (function(){var tag=q.id+':shift',ex=shEv(),L=F.shL.value,A=F.shA.value;if(!L){if(ex)state.events=state.events.filter(function(x){return x!==ex});return}
    var prev=prevStayOf(t,q),fromP=prev?prev.place:'';
    var own=stSaints(t,q,q.start);
-   if(!ex){var own2=own;var hm=state.events.some(function(z){return !z.auto&&z.tour===t.id&&z.type==='car'&&nrm(z.to)===nrm(q.place)&&z.date>=addDays(q.start,-1)&&z.date<=q.start&&(!z.saints||!own2.length||z.saints.some(function(i){return own2.indexOf(i)>=0}))});if(hm)return}
+   if(!ex){var own2=own;var hm=state.events.some(function(z){return !z.auto&&z.tour===t.id&&isShift(z)&&nrm(z.to)===nrm(q.place)&&z.date>=addDays(q.start,-1)&&z.date<=q.start&&(!z.saints||!own2.length||z.saints.some(function(i){return own2.indexOf(i)>=0}))});if(hm)return}
    var e=ex||{id:'e'+Date.now()+'sh',type:'car',title:'',endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag,saints:own};
    e.date=prev&&prev.end<q.start?prev.end:q.start;e.start=L;e.end=A||plusHr(L);e.from=fromP;e.to=q.place;e.place=q.place;e.tour=t.id;e.title=(fromP?fromP+' to ':'')+q.place;if(!ex)state.events.push(e)})();
   // The shift leaving this mandir belongs to the next mandir: its From follows the mandir chosen here (its To and location stay the mandir it goes to).
@@ -2092,7 +2094,7 @@ function openForm(ev){
   grp('parayan',[field('session',T('Session'),sel([['',T('Not set')],['morning',T('Morning')],['evening',T('Evening')]],e.session)),field('vakta',T('Vakta leading'),sel(saintOpts,e.vakta),vplus('vakta')),field('shastra',T('Shastra'),inp('shastra','text',e.shastra)),field('portion',T('Part of the Shastra'),inp('portion','text',e.portion)),partBox]),
   grp('kat',[field('kvakta',T('Vakta'),sel(saintOpts,e.vakta),vplus('kvakta'))]),
   grp('yajman',[field('yajman',T('Yajman'),inp('yajman','text',e.yajman))]),
-  grp('shift',[h('div',{class:'two'},field('from',T('Shifting from'),inp('from','text',e.from)),field('to',T('Shifting to'),inp('to','text',e.to)))]),
+  grp('shift',[h('div',{class:'two'},field('from',T('Shifting from'),inp('from','text',e.from)),field('to',T('Shifting to'),inp('to','text',e.to))),field('by',T('Travel by'),(function(){var b=sel([['','Car'],['flight','Flight']],e.by||'');b.onchange=function(){sync2()};return b})()),field('flight2',T('Flight number'),inp('flight2','text',e.type==='car'?e.flight:''))]),
   grp('ride',[h('div',{class:'two'},field('driver',T('Driver'),inp('driver','text',e.driver)),field('phone',T('Driver contact number'),inp('phone','tel',e.phone))),carsBox]),
   grp('flight',[field('flight',T('Flight number'),inp('flight','text',e.flight)),h('div',{class:'two'},field('from2',T('From'),inp('from2','text',e.from)),field('to2',T('To'),inp('to2','text',e.to)))]),
   saintsBox,
@@ -2100,7 +2102,7 @@ function openForm(ev){
   pics,
   h('div',{class:'row',style:'justify-content:space-between'},
    h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel')))));
- function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight'}
+ function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight';if(F.by&&F.flight2)wrap(F.flight2).hidden=!(t==='car'&&F.by.value==='flight')}
  function wrap(el){return el.parentNode}
  function isSer(){return isNew&&typeSel.value==='parayan'&&pkindSel.value!=='one'}
  function sync2(){sync();var t=typeSel.value,ser=isSer();
@@ -2150,7 +2152,7 @@ function openForm(ev){
   e.cars=(DRV.indexOf(typeSel.value)<0||typeSel.value==='pravachan')?[]:(e.cars||[]).map(function(c){return {driver:(c.driver||'').trim(),saints:c.saints.filter(function(i){return e.saints.indexOf(i)>-1})}}).filter(function(c){return c.driver||c.saints.length});
   e.session=F.session.value;e.vakta=F.vakta.value;if(t==='katha'||t==='vastu'||t==='pravachan')e.vakta=F.kvakta.value;e.shastra=F.shastra.value.trim();e.portion=F.portion.value.trim();if(pEdit){var pa=F.pA.value.trim(),ps=parseInt(F.pS.value,10),pe=parseInt(F.pE.value,10),pn=isNaN(pe)?'':(!isNaN(ps)&&pe>ps?ps+'-'+pe:String(pe));e.portion=(pa+' '+pn).trim();e.pname=pa;if(!isNaN(ps))e.pa=ps;else delete e.pa;if(!isNaN(pe))e.pb=pe;else delete e.pb}
   e.yajman=F.yajman.value.trim();e.driver=F.driver.value.trim();e.phone=F.phone.value.trim();e.flight=F.flight.value.trim();
-  if(t==='car'){e.from=F.from.value.trim();e.to=F.to.value.trim();e.title=route(e);e.endDate=''}else if(t==='flight'){e.from=F.from2.value.trim();e.to=F.to2.value.trim()}
+  if(t==='car'){e.from=F.from.value.trim();e.to=F.to.value.trim();e.title=route(e);e.endDate='';if(F.by&&F.by.value==='flight'){e.by='flight';e.flight=F.flight2.value.trim()}else{delete e.by;e.flight=''}}else if(t==='flight'){e.from=F.from2.value.trim();e.to=F.to2.value.trim()}
   if(!e.date){F.date.focus();return}
   if(!canEditDate(e.date)){alert(lang==='gu'?'આ તારીખ તમારી યાત્રાની બહાર છે.':'This date is outside the tours you can edit. Pick a date inside your tour.');F.date.focus();return}
   if(t==='pravachan'){e.endDate='';e.dur=+F.dur.value||10;if(e.start){var sm=toMin(e.start),em=Math.min(sm+e.dur,1439);e.end=String(Math.floor(em/60)).padStart(2,'0')+':'+String(em%60).padStart(2,'0')}else e.end=''}
@@ -2166,7 +2168,7 @@ function openForm(ev){
   if(isNew)state.events.push(e);else state.events=state.events.map(function(x){return x.id===e.id?e:x});
   state.events.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
   ui.dirty++;ui.date=e.date;modal.remove();render()}
- if(isNew){var retick=function(){var d0=F.date?F.date.value:e.date,t0=typeSel?typeSel.value:e.type,w=t0==='car'?whoAt(d0,'',F.from&&F.from.value.trim(),F.to&&F.to.value.trim()):(F.place&&F.place.value.trim()?whoAt(d0,F.place.value.trim()):null);
+ if(isNew){var retick=function(){var d0=F.date?F.date.value:e.date,t0=typeSel?typeSel.value:e.type,w=t0==='car'?whoAt(d0,'',F.from&&F.from.value.trim(),F.to&&F.to.value.trim()):(t0==='flight'&&F.from2&&F.to2&&F.from2.value.trim()&&F.to2.value.trim())?whoAt(d0,'',F.from2.value.trim(),F.to2.value.trim()):(F.place&&F.place.value.trim()?whoAt(d0,F.place.value.trim()):null);
     if(w&&w.length)[].slice.call(checks.querySelectorAll('input')).forEach(function(c){c.checked=w.indexOf(c.value)>-1})};
    ['from','to','place'].forEach(function(i){if(F[i])F[i].addEventListener('change',retick)})}
   modal.append(form);document.body.append(modal);backable(modal);F.title.focus();
