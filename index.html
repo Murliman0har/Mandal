@@ -2140,7 +2140,7 @@ function openForm(ev){
   var dl=wrap(F.date).querySelector('label');if(dl)dl.textContent=ser?'Start date':T('Date')
   partBox.hidden=!pEdit;
   (function(){if(!F.driver)return;
-   function drvs(){var tid=F.tour?F.tour.value:e.tour,t=(state.tours||[]).find(function(x){return x.id===tid});var L=t&&t.drivers&&t.drivers.length?t.drivers:[].concat.apply([],(state.tours||[]).map(function(x){return x.drivers||[]}));var seen={};return L.filter(function(d){var k=d.name.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
+   function drvs(){var tid=F.tour?F.tour.value:e.tour,t=(state.tours||[]).find(function(x){return x.id===tid});var L=t?(t.drivers||[]):[].concat.apply([],(state.tours||[]).map(function(x){return x.drivers||[]}));var seen={};return L.filter(function(d){var k=d.name.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
    window.__drvPick=function(inp,ph){var sel=h('select',{'aria-label':T('Driver'),style:'width:100%'});inp.parentNode.insertBefore(sel,inp);
     function draw(){var cur=inp.value.trim(),L=drvs();sel.textContent='';if(!L.length){sel.hidden=true;inp.hidden=false;return}sel.hidden=false;
      sel.append(h('option',{value:'',text:lang==='gu'?'ડ્રાઇવર પસંદ કરો':'Choose driver'}));var hit=false;
