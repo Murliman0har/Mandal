@@ -1252,11 +1252,12 @@ function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;loadBhuj();
  var box=h('div',{class:'form',style:'width:100%;max-width:560px;padding:10px'});
  function draw(){box.innerHTML='';var y=+ym.slice(0,4),m=+ym.slice(5,7),first=ym+'-01',dow=(new Date(first+'T00:00:00').getDay()+6)%7,nd=new Date(y,m,0).getDate();
   var mn=new Date(y,m-1,1).toLocaleDateString(lang==='gu'?'gu-IN':'en-GB',{month:'long'});
+  var s1=samvatOf(ym+'-01'),s2=samvatOf(ym+'-'+('0'+nd).slice(-2)),svTxt=dgGu(s1)+(s2!==s1?'\u2013'+dgGu(String(s2).slice(2)):''),CH2='font-size:13px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;';
   var step=function(k){var dt0=new Date(y,m-1+k,1);ym=dt0.getFullYear()+'-'+('0'+(dt0.getMonth()+1)).slice(-2);draw()};
   var mStart=ym+'-01',mEnd=ym+'-31',tl=visT().filter(function(t){return t.start<=mEnd&&t.end>=mStart});if(ct&&!tl.some(function(t){return t.id===ct.id}))tl.unshift(ct);
   tl.sort(function(a,b){var am=(a.saints||[]).indexOf(ME)>-1?0:1,bm=(b.saints||[]).indexOf(ME)>-1?0:1;return am-bm||(diff(a.start,a.end)-diff(b.start,b.end))});
   if(opts&&opts.tour)box.append(h('div',{style:'margin-bottom:8px'},h('span',{style:'display:inline-block;padding:6px 12px;border-radius:999px;font-weight:700;background:#e8731a;color:#fff'},opts.tour.name||'Tour')));else if(tl.length)box.append(h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px'},tl.map(function(t){var on=ct&&ct.id===t.id;return h('button',{type:'button',class:'btn',style:'padding:6px 12px;border-radius:999px;font-weight:700;'+(on?'background:#e8731a;color:#fff;border-color:#e8731a':''),onclick:function(){ct=t;draw()}},t.name||'Tour')})));
-  box.append(h('div',{style:'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px'},h('button',{class:'btn',type:'button',onclick:function(){step(-1)}},'\u2039'),h('b',{style:'font-size:18px',text:mn}),h('button',{class:'btn',type:'button',onclick:function(){step(1)}},'\u203a')));
+  box.append(h('div',{style:'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px'},h('button',{class:'btn',type:'button',onclick:function(){step(-1)}},'\u2039'),h('div',{style:'flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:0 6px'},h('span',{style:CH2+'background:#f3e3bf;color:#6b4a0a',text:String(y)}),h('b',{style:'font-size:18px;white-space:nowrap',text:mn}),h('span',{style:CH2+'background:#412402;color:#FAEEDA',text:'\u0ab8\u0a82. '+svTxt})),h('button',{class:'btn',type:'button',onclick:function(){step(1)}},'\u203a')));
   var g=h('div',{});
   var dn=lang==='gu'?['સોમ','મંગળ','બુધ','ગુરુ','શુક્ર','શનિ','રવિ']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   var hd=h('div',{style:'display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px'});dn.forEach(function(n){hd.append(h('div',{style:'text-align:center;font-size:12px;font-weight:700;opacity:.8',text:n}))});g.append(hd);
@@ -1806,6 +1807,7 @@ function loadTithi(){if(tithiL)return;fetch('tithi-l.json').then(function(r){ret
 function loadYear(y){if(tithiI[y]||tithiBusy[y])return;tithiBusy[y]=1;fetch('tithi-i-'+y+'.json').then(function(r){return r.ok?r.json():{}}).then(function(j){tithiI[y]=j||{};render()}).catch(function(){delete tithiBusy[y]})}
 var BHUJ=null;
 var BM={KA:['કારતક','Kartik'],MG:['માગશર','Magshar'],PO:['પોષ','Posh'],MA:['મહા','Maha'],FA:['ફાગણ','Fagan'],CH:['ચૈત્ર','Chaitra'],VA:['વૈશાખ','Vaishakh'],JE:['જેઠ','Jeth'],AS:['અષાઢ','Ashadh']};
+function samvatOf(d){var y=+d.slice(0,4),ny={2024:'11-02',2025:'10-22',2026:'11-10',2027:'10-30'},b=ny[y]||'11-01';return d.slice(5)>=b?y+57:y+56}
 function loadBhuj(){if(BHUJ)return;BHUJ={};fetch('bhuj-tithi.json').then(function(r){return r.ok?r.json():{}}).then(function(j){BHUJ=j||{};render()}).catch(function(){})}
 // Gujarati date from the Bhuj Mandir calendar, e.g. "Samvat 2083 · Kartik Sud 5"
 function bhujDate(d){var x=BHUJ&&BHUJ[d];if(!x)return '';var gu=lang==='gu',m=BM[x[0]],p=x[1]==='s'?(gu?'સુદ':'Sud'):(gu?'વદ':'Vad');
