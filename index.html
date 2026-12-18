@@ -269,6 +269,7 @@ html body .ev.t-lunch .body .fxl,html body .ev.t-lunch .ksticker{display:none!im
 
 /* Performance: only the live card animates. */
 .ev:not(.now) *,.ev:not(.now) *::before,.ev:not(.now) *::after,.ev:not(.now)::before,.ev:not(.now)::after{animation:none!important}
+@keyframes todayGlow{0%,100%{box-shadow:0 0 5px 1px rgba(232,146,58,.5)}50%{box-shadow:0 0 14px 5px rgba(232,146,58,.9)}}.todayc{z-index:1;animation:todayGlow 2.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.todayc{animation:none;box-shadow:0 0 10px 3px rgba(232,146,58,.7)}}
 </style></head><body>
 <title>કાર્યક્રમ</title><meta name="claude:viewport-fit-sides" content="cover"><style id="css">
 /* Layout: one narrow column, day-at-a-time program with a colour-block time rail on each event. */
@@ -1268,7 +1269,7 @@ function openMonth(d0){loadBhuj();var ym=d0.slice(0,7),modal=h('div',{class:'mod
     var bx=BHUJ&&BHUJ[d],evs=evsOf().filter(function(e){return e.date===d&&!EXC[e.type]}),k=+d.slice(8);
     var ex=null;if(evs.length&&evs.length<=3)ex=h('div',{},evs.map(function(e){return h('div',{style:'margin-top:2px;border-radius:4px;color:#fff;font-size:8px;font-weight:700;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--c-'+(e.type==='sabha'?'sabha':e.type)+',#888)',text:evTypeLabel(e)})}));
     else if(evs.length)ex=h('div',{style:'margin-top:4px;display:flex;flex-wrap:wrap;gap:3px'},evs.map(function(e){return h('i',{style:'width:8px;height:8px;border-radius:50%;display:block;background:var(--c-'+e.type+',#888)'})}));
-    wk.append(h('button',{type:'button',style:'text-align:left;padding:'+(hasP?58:38)+'px 3px 2px;border-radius:8px;border:'+(d===ui.date&&d!==today()?'2px solid var(--accent,#e8731a)':'1px solid var(--line)')+';background:'+(d===today()?'#FAEEDA':'var(--surface)')+';color:'+(d===today()?'#412402':'inherit')+';position:relative;overflow:hidden;font:inherit;box-sizing:border-box',onclick:function(){ui.date=calClamp(d);modal.remove();render()}},
+    wk.append(h('button',{type:'button','class':d===today()?'todayc':'',style:'text-align:left;padding:'+(hasP?58:38)+'px 3px 2px;border-radius:8px;border:'+(d===ui.date&&d!==today()?'2px solid var(--accent,#e8731a)':'1px solid var(--line)')+';background:'+(d===today()?'#FAEEDA':'var(--surface)')+';color:'+(d===today()?'#412402':'inherit')+';position:relative;overflow:hidden;font:inherit;box-sizing:border-box',onclick:function(){ui.date=calClamp(d);modal.remove();render()}},
      h('div',{style:'display:flex;align-items:center;gap:3px'},h('b',{style:'font-size:15px',text:String(k)}),bx?h('span',{style:'margin-left:auto;width:19px;height:19px;border:1.5px solid #b8862f;border-radius:50%;font-size:10px;line-height:16px;text-align:center;box-sizing:border-box',text:String(bx[2]).split('/').map(dg).join('/')}):null),ex,d===today()?h('span',{style:'position:absolute;left:0;right:0;bottom:0;height:5px;background:#BA7517'}):null))});
    // Gujarati month and paksh, once per run of days
    var lab=function(d){var x=BHUJ&&BHUJ[d];if(!x||!BM[x[0]])return '';var gu=lang==='gu';return (gu?BM[x[0]][0]:BM[x[0]][1])+' '+(x[1]==='s'?(gu?'સુદ':'Sud'):(gu?'વદ':'Vad'))};
