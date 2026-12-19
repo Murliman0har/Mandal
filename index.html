@@ -2140,14 +2140,19 @@ function openForm(ev){
   var dl=wrap(F.date).querySelector('label');if(dl)dl.textContent=ser?'Start date':T('Date')
   partBox.hidden=!pEdit;
   (function(){if(!F.driver)return;
-   function drvs(){var tid=F.tour?F.tour.value:e.tour,t=(state.tours||[]).find(function(x){return x.id===tid});var L=t?(t.drivers||[]):[].concat.apply([],(state.tours||[]).map(function(x){return x.drivers||[]}));var seen={};return L.filter(function(d){var k=d.name.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
+   function curT(){var tid=F.tour?F.tour.value:e.tour;return (state.tours||[]).find(function(x){return x.id===tid})||null}
+   function drvs(){var t=curT();var L=t?(t.drivers||[]):[].concat.apply([],(state.tours||[]).map(function(x){return x.drivers||[]}));var seen={};return L.filter(function(d){var k=d.name.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
    window.__drvPick=function(inp,ph){var sel=h('select',{'aria-label':T('Driver'),style:'width:100%'});inp.parentNode.insertBefore(sel,inp);
-    function draw(){var cur=inp.value.trim(),L=drvs();sel.textContent='';if(!L.length){sel.hidden=true;inp.hidden=false;return}sel.hidden=false;
+    var sv=h('button',{type:'button',class:'btn sm',style:'margin-top:6px'},'');sv.hidden=true;inp.parentNode.insertBefore(sv,inp.nextSibling);
+    function svUpd(){var t=curT(),n=inp.value.trim(),k=n.toLowerCase();var ok=!!t&&!inp.hidden&&!!n&&!(t.drivers||[]).some(function(d){return d.name.toLowerCase()===k});sv.hidden=!ok;if(ok)sv.textContent=(lang==='gu'?'ટૂરમાં સાચવો: ':'Save to tour drivers: ')+n}
+    sv.addEventListener('click',function(){var t=curT(),n=inp.value.trim();if(!t||!n)return;t.drivers=t.drivers||[];var k=n.toLowerCase(),ex=t.drivers.find(function(d){return d.name.toLowerCase()===k}),pv=ph?ph.value.trim():'';if(ex){if(pv)ex.phone=pv}else t.drivers.push({name:n,phone:pv});ui.dirty++;draw()});
+    inp.addEventListener('input',svUpd);
+    function draw(){var cur=inp.value.trim(),L=drvs();sel.textContent='';sel.hidden=false;
      sel.append(h('option',{value:'',text:lang==='gu'?'ડ્રાઇવર પસંદ કરો':'Choose driver'}));var hit=false;
      L.forEach(function(d){var o=h('option',{value:d.name,text:d.name+(d.phone?'  ·  '+d.phone:'')});if(cur&&d.name.toLowerCase()===cur.toLowerCase()){o.selected=true;hit=true}sel.append(o)});
      var oo=h('option',{value:'~other',text:lang==='gu'?'બીજું કોઈ…':'Someone else…'});if(cur&&!hit)oo.selected=true;sel.append(oo);
-     inp.hidden=!(cur&&!hit)}
-    sel.addEventListener('change',function(){if(sel.value==='~other'){inp.hidden=false;inp.value='';inp.dispatchEvent(new Event('input'));inp.focus();return}
+     inp.hidden=!(cur&&!hit);svUpd()}
+    sel.addEventListener('change',function(){if(sel.value==='~other'){inp.hidden=false;inp.value='';inp.dispatchEvent(new Event('input'));inp.focus();svUpd();return}
      inp.hidden=true;inp.value=sel.value;inp.dispatchEvent(new Event('input'));var d=drvs().find(function(x){return x.name===sel.value});if(ph)ph.value=d&&d.phone?d.phone:(sel.value?ph.value:'')});
     draw();return draw};
    var redraw=window.__drvPick(F.driver,F.phone);if(F.tour)F.tour.addEventListener('change',function(){redraw();if(typeof drawCars==='function')drawCars()})})();
