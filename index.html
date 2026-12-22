@@ -2924,7 +2924,7 @@ function normState(){if(!state.tours){var st0=state.stays||[];state.tours=st0.le
 // ---- offline editing: changes are kept on the phone and merged into the live program when back online ----
 var DRAFT_KEY='tourDraft';
 function readDraft(pass){try{var d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return d&&d.pass===pass&&d.state&&d.base?d:null}catch(x){return null}}
-function stashDraft(){try{if(!ui.canEdit||!ui.dirty)return;localStorage.setItem(DRAFT_KEY,JSON.stringify({pass:getPass(),base:ui.base||'',state:state,t:Date.now()}))}catch(x){}}
+function stashDraft(){try{if(!ui.canEdit||!ui.dirty)return;localStorage.setItem(DRAFT_KEY,JSON.stringify({pass:getPass(),base:ui.base||'',state:state,send:!!ui.waiting,t:Date.now()}))}catch(x){}}
 function clearDraft(){try{localStorage.removeItem(DRAFT_KEY)}catch(x){}}
 function mergeList(b,o,t){
  var all=b.concat(o,t);if(all.some(function(x){return !x||x.id===undefined||x.id===null}))return o;
@@ -2940,6 +2940,14 @@ function mergeState(baseS,ours,theirs){
  Object.keys(ours).forEach(function(k){if(['events','tours','saints','stays','tripStart','tripEnd'].indexOf(k)>-1)return;if(JSON.stringify(ours[k])!==JSON.stringify(baseS[k]))out[k]=ours[k]});
  return out}
 function isNetErr(err){return err instanceof TypeError||(err&&err.message==='timeout')}
+// Changes left unpublished when the app was closed are never sent by themselves: ask first.
+function askDraft(){if(!ui.canEdit||!ui.dirty||document.querySelector('[data-ask-draft]'))return;var gu=lang==='gu';
+ var modal=h('div',{class:'modal','data-ask-draft':'1',role:'alertdialog','aria-modal':'true','aria-label':'Unpublished changes'},h('div',{class:'form'},
+  h('h2',{style:'margin:0',text:gu?'ફેરફાર પ્રકાશિત થયા નથી':'You have unpublished changes'}),
+  h('p',{class:'note',style:'margin:0',text:gu?'પ્રકાશિત કરો, અથવા રદ કરીને આ ફેરફાર કાઢી નાખો.':'Publish them for everyone, or Cancel to remove them.'}),
+  h('div',{class:'row'},h('button',{class:'btn pri',type:'button',onclick:function(){modal.remove();if(ui.offline){ui.waiting=true;save()}else{ui.fromDraft=true;save()}}},gu?'પ્રકાશિત કરો':'Publish'),
+   h('button',{class:'btn',type:'button',onclick:function(){modal.remove();clearDraft();try{state=JSON.parse(ui.base);normState()}catch(x){}ui.dirty=0;ui.waiting=false;ui.msg='';render();if(!ui.offline)enter(getPass())}},T('Cancel')))));
+ document.body.append(modal);backable(modal)}
 function syncNow(){
  var pass=getPass();if(!pass||!ui.canEdit||ui.saving||!ui.dirty)return;
  return rpc('get_tour_state',{p_passcode:pass}).then(function(res){
@@ -2970,25 +2978,25 @@ setInterval(liveTick,8000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(liveTick,300)});
 window.addEventListener('online',function(){
  if(!ui.authed)return;
- if(ui.offline)enter(getPass());else if(ui.canEdit&&ui.dirty>0)syncNow()});
+ if(ui.offline)enter(getPass());else if(ui.canEdit&&ui.dirty>0&&ui.waiting)syncNow()});
 document.addEventListener('visibilitychange',function(){
  if(document.visibilityState!=='visible'||!ui.authed||ui.offline)return;
  if(ui.canEdit&&ui.dirty>0&&ui.waiting)syncNow();
  if(ui.rem==='on'&&devTz()!==ui.sentTz)remRefresh()});
 function enter(pass){
  ui.gateMsg='';var fast=false;
- if(!ui.authed){try{var c0=JSON.parse(localStorage.getItem('tourCache')||'null');if(c0&&c0.pass===pass&&c0.res&&c0.res.data&&c0.res.data.events){ME=c0.res.saint_id||'mm';state=c0.res.data;normState();autoTour();ui.base=JSON.stringify(state);var cr0=c0.res.role==='editor';ui.role=cr0?'editor':'reader';ui.admin=!!c0.res.admin;ui.gname=c0.res.name||'';ui.gsaint=c0.res.saint_id||'';ui.editTours=(cr0&&Array.isArray(c0.res.edit_tours))?c0.res.edit_tours:null;ui.canEdit=cr0&&(!scoped()||ui.editTours.length>0);ui.canAddTours=!!c0.res.admin||(cr0&&c0.res.can_add_tours!==false);var dr0=ui.canEdit?readDraft(pass):null;if(dr0){state=dr0.state;normState();ui.dirty=1;ui.base=dr0.base}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());fast=true;render()}}catch(x){fast=false}}
+ if(!ui.authed){try{var c0=JSON.parse(localStorage.getItem('tourCache')||'null');if(c0&&c0.pass===pass&&c0.res&&c0.res.data&&c0.res.data.events){ME=c0.res.saint_id||'mm';state=c0.res.data;normState();autoTour();ui.base=JSON.stringify(state);var cr0=c0.res.role==='editor';ui.role=cr0?'editor':'reader';ui.admin=!!c0.res.admin;ui.gname=c0.res.name||'';ui.gsaint=c0.res.saint_id||'';ui.editTours=(cr0&&Array.isArray(c0.res.edit_tours))?c0.res.edit_tours:null;ui.canEdit=cr0&&(!scoped()||ui.editTours.length>0);ui.canAddTours=!!c0.res.admin||(cr0&&c0.res.can_add_tours!==false);var dr0=ui.canEdit?readDraft(pass):null;if(dr0){state=dr0.state;normState();ui.dirty=1;ui.base=dr0.base;ui.waiting=!!dr0.send}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());fast=true;render()}}catch(x){fast=false}}
  if(!fast){ui.busy=true;render()}
  return Promise.race([rpc('get_tour_state',{p_passcode:pass}),new Promise(function(_,rj){setTimeout(function(){rj({message:'timeout'})},10000)})]).then(function(res){
   if(!res||!res.data||!res.data.events)throw {message:'empty'};
-  setPass(pass);try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}ME=res.saint_id||'mm';state=res.data;normState();autoTour();ui.role=res.role;ui.admin=!!res.admin;ui.canAddTours=!!res.admin||(res.role==='editor'&&res.can_add_tours!==false);ui.gname=res.name||'';ui.gsaint=res.saint_id||'';ME=ui.gsaint||'mm';if(ui.gsaint&&ui.viaLink){ui.sel=[ui.gsaint];saveSel()}ui.viaLink=false;ui.editTours=(res.role==='editor'&&Array.isArray(res.edit_tours))?res.edit_tours:null;ui.canEdit=res.role==='editor'&&(!scoped()||ui.editTours.length>0);if(scoped()&&ui.editTours.length===1&&!ui.tourSel){ui.tourSel=ui.editTours[0];try{localStorage.setItem('tourSel',ui.tourSel)}catch(x){}}ui.base=JSON.stringify(state);ui.offline=false;var dr=ui.canEdit?readDraft(pass):null;if(dr){try{state=mergeState(JSON.parse(dr.base),dr.state,state);normState();ui.dirty=1;ui.pendingSync=true}catch(x){}}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());render();pushLang();loadTithi();remRefresh().then(function(){render();ssPull()});prefetchPics();if(ui.pendingSync){ui.pendingSync=false;ui.fromDraft=true;save()}
+  setPass(pass);try{localStorage.setItem('tourCache',JSON.stringify({pass:pass,res:res}))}catch(x){}ME=res.saint_id||'mm';state=res.data;normState();autoTour();ui.role=res.role;ui.admin=!!res.admin;ui.canAddTours=!!res.admin||(res.role==='editor'&&res.can_add_tours!==false);ui.gname=res.name||'';ui.gsaint=res.saint_id||'';ME=ui.gsaint||'mm';if(ui.gsaint&&ui.viaLink){ui.sel=[ui.gsaint];saveSel()}ui.viaLink=false;ui.editTours=(res.role==='editor'&&Array.isArray(res.edit_tours))?res.edit_tours:null;ui.canEdit=res.role==='editor'&&(!scoped()||ui.editTours.length>0);if(scoped()&&ui.editTours.length===1&&!ui.tourSel){ui.tourSel=ui.editTours[0];try{localStorage.setItem('tourSel',ui.tourSel)}catch(x){}}ui.base=JSON.stringify(state);ui.offline=false;var dr=ui.canEdit?readDraft(pass):null;if(dr){try{state=mergeState(JSON.parse(dr.base),dr.state,state);normState();ui.dirty=1;if(dr.send)ui.pendingSync=true;else ui.askDraft=true}catch(x){}}ui.authed=true;ui.autoNow=true;ui.busy=false;ui.date=calClamp(today());render();pushLang();loadTithi();remRefresh().then(function(){render();ssPull()});prefetchPics();if(ui.pendingSync){ui.pendingSync=false;ui.fromDraft=true;save()}else if(ui.askDraft){ui.askDraft=false;askDraft()}
  }).catch(function(err){
   ui.busy=false;
-  if(fast&&!/bad_passcode/.test(JSON.stringify(err||{}))){ui.offline=true;render();return}
+  if(fast&&!/bad_passcode/.test(JSON.stringify(err||{}))){ui.offline=true;var d1=ui.canEdit?readDraft(pass):null;if(d1&&d1.send)ui.waiting=true;render();if(d1&&!d1.send)askDraft();return}
   ui.authed=false;
   if(/bad_passcode/.test(JSON.stringify(err||{}))){setPass('');try{localStorage.removeItem('tourCache');localStorage.removeItem('guestLink')}catch(x){}ui.gateMsg=ui.viaLink?'This link is not active. Please ask for a new link.':'Wrong password.'}
   else{var c=null;try{c=JSON.parse(localStorage.getItem('tourCache')||'null')}catch(x){}
-   if(c&&c.pass===pass&&c.res&&c.res.data){ME=c.res.saint_id||'mm';state=c.res.data;normState();autoTour();ui.base=JSON.stringify(state);var cr=c.res.role==='editor';ui.role=cr?'editor':'reader';ui.editTours=(cr&&Array.isArray(c.res.edit_tours))?c.res.edit_tours:null;ui.canEdit=cr&&(!scoped()||ui.editTours.length>0);ui.admin=!!c.res.admin;var dr2=ui.canEdit?readDraft(pass):null;if(dr2){state=dr2.state;normState();ui.dirty=1;ui.base=dr2.base;ui.waiting=true}ui.authed=true;ui.autoNow=true;ui.offline=true;ui.date=calClamp(today());render();return}
+   if(c&&c.pass===pass&&c.res&&c.res.data){ME=c.res.saint_id||'mm';state=c.res.data;normState();autoTour();ui.base=JSON.stringify(state);var cr=c.res.role==='editor';ui.role=cr?'editor':'reader';ui.editTours=(cr&&Array.isArray(c.res.edit_tours))?c.res.edit_tours:null;ui.canEdit=cr&&(!scoped()||ui.editTours.length>0);ui.admin=!!c.res.admin;var dr2=ui.canEdit?readDraft(pass):null;if(dr2){state=dr2.state;normState();ui.dirty=1;ui.base=dr2.base;ui.waiting=!!dr2.send}ui.authed=true;ui.autoNow=true;ui.offline=true;ui.date=calClamp(today());render();if(dr2&&!dr2.send)askDraft();return}
    ui.gateMsg='Could not open the program. Check your connection and try again.'}
   render()})}
 // ===== Join: a new phone asks the admin to let it in (no password, no link) =====
