@@ -803,6 +803,14 @@ function sharesSaints(a,b){return !(a.saints&&a.saints.length&&b.saints&&b.saint
 function stSaints(t,x,d,stays){stays=stays||t.stays||[];var aw=awayOn(t,d),base=(x&&x.saints&&x.saints.length)?x.saints:(t.saints||[]),own=base.filter(function(i){if(aw[i])return false;if(x&&x.saints&&x.saints.indexOf(i)>-1)return true;return !stays.some(function(y){return (!x||y.id!==x.id)&&y.saints&&y.saints.indexOf(i)>-1&&y.start<=d&&d<=y.end})});
  if(x&&x.start&&d>=x.start&&d<=x.end)(state.events||[]).forEach(function(e){if(e.tour===t.id&&/:rejoin$/.test(e.auto||'')&&e.date<d&&nrm(e.to)===nrm(x.place))(e.saints||[]).forEach(function(i){if(!aw[i]&&own.indexOf(i)<0)own.push(i)})});
  return own.length?own:saintsOn(d).map(function(z){return z.id})}
+// Mandir q was deleted: shifts that left from it now leave from the mandir before (and give that mandir q's days if asked).
+function relinkAfterDelete(t,q){if((t.stays||[]).some(function(x){return nrm(x.place)===nrm(q.place)&&x.start<=q.end&&x.end>=q.start}))return;
+ var near=(t.stays||[]).filter(function(x){return sharesSaints(x,q)}).sort(function(a,b){return a.start<b.start?-1:1}),prev=near.filter(function(x){return x.start<q.start}).pop(),nx=near.filter(function(x){return x.start>=q.start})[0];
+ if(prev&&prev.end>=addDays(q.start,-1)&&prev.end<q.end){var to=nx&&q.end>=nx.start?nx.start:q.end;if(to>prev.end&&confirm('Keep '+prev.place+' until '+fmt(to)+'?\nOK: '+prev.place+' takes these days. Cancel: its dates stay as they are.')){prev.end=to;resyncDays(t,prev)}}
+ if(!nx)return;
+ state.events=state.events.filter(function(e){if(ownerTour(e)!==t.id||!isShift(e)||nrm(e.from)!==nrm(q.place)||nrm(e.to)!==nrm(nx.place)||e.date<q.start||e.date>nx.start)return true;
+  if(!prev||nrm(prev.place)===nrm(nx.place))return false;
+  e.from=prev.place;e.title=prev.place+' to '+nx.place;e.date=prev.end<nx.start?prev.end:nx.start;return true})}
 // A stay's saints changed: its automatic events (Aarti, Katha, shift) follow, unless their saints were edited by hand.
 function snapStaySaints(t){var by={};(t.stays||[]).forEach(function(x){by[x.id]=x});return state.events.filter(function(e){return e.tour===t.id&&e.auto&&!/:rejoin$/.test(e.auto)&&by[e.auto.split(':')[0]]}).map(function(e){return {e:e,was:stSaints(t,by[e.auto.split(':')[0]],e.date)}})}
 function applyStaySaints(t,snap){var by={};(t.stays||[]).forEach(function(x){by[x.id]=x});snap.forEach(function(r){var x=by[r.e.auto.split(':')[0]];if(!x)return;var cur=r.e.saints||[];if(r.was.length===cur.length&&r.was.every(function(z){return cur.indexOf(z)>-1}))r.e.saints=stSaints(t,x,r.e.date)})}
@@ -1715,7 +1723,7 @@ function openStay(t,s,pre){var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf
    if(v==='__new'){F.place.hidden=false;F.place.value='';F.place.focus()}
    else{F.place.hidden=true;F.place.value=v;var m=seenP[nrm(v)];if(m&&m.region&&F.region&&!F.region.value)F.region.value=m.region;fillTimes(v)}})}
  var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':isNew?'Add mandir':'Edit mandir'});
- var delBtn=delIcon(h('button',{class:'btn danger',type:'button',title:T('Delete'),'aria-label':T('Delete'),style:'padding:6px 9px;line-height:0',onclick:function(){if(!confirm('Delete this stay?'))return;var sn0=snapStaySaints(t);t.stays=t.stays.filter(function(x){return x.id!==q.id});restorePruned(t,q.id);syncRejoins(t);applyStaySaints(t,sn0);state.events=state.events.filter(function(x){return !(x.auto&&x.auto.indexOf(q.id+':')===0)});syncStays();ui.dirty++;modal.remove();render()}}));
+ var delBtn=delIcon(h('button',{class:'btn danger',type:'button',title:T('Delete'),'aria-label':T('Delete'),style:'padding:6px 9px;line-height:0',onclick:function(){if(!confirm('Delete this stay?'))return;var sn0=snapStaySaints(t);t.stays=t.stays.filter(function(x){return x.id!==q.id});restorePruned(t,q.id);syncRejoins(t);applyStaySaints(t,sn0);state.events=state.events.filter(function(x){return !(x.auto&&x.auto.indexOf(q.id+':')===0)});relinkAfterDelete(t,q);syncRejoins(t);syncStays();ui.dirty++;modal.remove();render()}}));
  var form=h('form',{class:'form',onsubmit:function(x){x.preventDefault();
   q.place=F.place.value.trim();if(!q.place){(placeSel&&placeSel.value!=='__new'?placeSel:F.place).focus();return}
   if(!pickS.length){alert('Tick at least one saint at this mandir.');return}
