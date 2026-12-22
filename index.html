@@ -1735,7 +1735,7 @@ function holdSplit(t,sp,d,x0,y0,done,close){var x=splitStays(t,sp),o=splitOut(t,
   // the finger is still down: its lift must not tick a saint underneath
   var m=document.querySelector('.modal[aria-label="Split and swap"]');if(m){m.style.pointerEvents='none';var up=function(){window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);setTimeout(function(){m.style.pointerEvents=''},350)};window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)}}}
 // One colour per mandir name in a tour. Chosen colours win; the rest take the first free colour.
-var MCOLS=['#e8903a','#7a5af0','#2f9e8f','#d4546a','#4a8fd0','#a0802f','#6a8f3a','#c0459f','#3949ab','#00838f','#8d5a44','#5f7481','#9c27b0','#2e7d32','#b5651d','#1565c0'];
+var MCOLS=['#e8903a','#7a5af0','#2f9e8f','#d4546a','#4a8fd0','#a0802f','#6a8f3a','#c0459f','#3949ab','#00838f','#8d5a44','#5f7481','#9c27b0','#2e7d32','#b5651d','#1565c0','#c62828','#ad1457','#6a1b9a','#4527a0','#283593','#0277bd','#006064','#00695c','#33691e','#827717','#ef6c00','#d84315','#4e342e','#37474f','#e91e63','#8e24aa','#5e35b1','#039be5','#00897b','#43a047','#7cb342','#f4511e','#880e4f','#1b5e20'];
 function freeColors(used){var f=MCOLS.filter(function(c){return !used[c]});for(var i=0;!f.length;i++){var c='hsl('+((i*47)%360)+',50%,42%)';if(!used[c])f=[c]}return f}
 function tourColors(t){var map={},used={},ss=((t&&t.stays)||[]).filter(function(x){return x.place}).sort(function(a,b){return a.start<b.start?-1:1});
  ss.forEach(function(x){var k=nrm(x.place);if(x.color&&!map[k]&&!used[x.color]){map[k]=x.color;used[x.color]=1}});
