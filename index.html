@@ -1756,6 +1756,9 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
  var q=s?JSON.parse(JSON.stringify(s)):{id:'s'+Date.now(),place:'',region:'',start:last?addDays(last,1):t.start,end:last?addDays(last,1):t.start};
  if(!s&&pre){q.start=q.end=pre.start;t.stays.forEach(function(x){if(x.start<=pre.start&&x.end>q.end)q.end=x.end})}
  var newShift=!s&&t.stays.some(function(x){return x.start<q.start});
+ // A new mandir starts as the one chosen under "Going to" on the mandir before it.
+ function outTo(place){var pv=prevStayOf(t,q);return pv&&state.events.filter(function(x){return x.auto===pv.id+':out'&&x.to&&(!place||nrm(x.to)===nrm(place))})[0]}
+ var goOut=isNew?outTo():null;if(goOut)q.place=goOut.to;
  var F={},bySel=pre?h('select',{},[['car','🚗 Car'],['flight','✈️ Flight'],['train','🚆 Train']].map(function(o){return h('option',{value:o[0],text:o[1]})})):null;
  var pickS=((q.saints&&q.saints.length)?q.saints:(t.saints||[])).slice();
  function autoOf(ty,sl){return state.events.filter(function(x){return x.auto===q.id+':'+ty+(sl||'')}).sort(function(a,b){return a.date<b.date?-1:1})}
@@ -1814,6 +1817,7 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
  var seenP={},plOpts=[];
  t.stays.forEach(function(x){var k=nrm(x.place);if(x.place&&x.place!=='India'&&!seenP[k]){seenP[k]=x;plOpts.push([x.place,x.place])}});
 (t.mandirs||[]).forEach(function(n){var k=nrm(n);if(!seenP[k]){seenP[k]={place:n};plOpts.push([n,n])}});
+ if(goOut&&!seenP[nrm(q.place)]){seenP[nrm(q.place)]={place:q.place};plOpts.push([q.place,q.place])}
  var placeF=field('place','Mandir / place','text',q.place),placeSel=null;
  if(plOpts.length){
   placeSel=(function(opts,val){var e=h('select',{});opts.forEach(function(o){var op=h('option',{value:o[0],text:o[1]});if(o[0]===val)op.selected=true;e.append(op)});return e})([['','Choose a mandir']].concat(plOpts,[['__new','+ New mandir (type the name)']]),(q.place&&seenP[nrm(q.place)])?seenP[nrm(q.place)].place:(q.place?'__new':''));
@@ -1862,6 +1866,8 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
    var own=stSaints(t,q,q.start);
    if(!ex&&F.shL.dataset.def==='1'&&(!prev||nrm(prev.place)===nrm(q.place)))return;
    if(!ex){var own2=own;var hm=state.events.some(function(z){return !z.auto&&z.tour===t.id&&isShift(z)&&nrm(z.to)===nrm(q.place)&&z.date>=addDays(q.start,-1)&&z.date<=q.start&&(!z.saints||!own2.length||z.saints.some(function(i){return own2.indexOf(i)>=0}))});if(hm)return}
+   // The "Going to" trip from the previous mandir becomes this mandir's shift, so there are not two.
+   var go=!ex&&outTo(q.place);if(go){go.auto=tag;go.saints=own;ex=go;if(bySel&&bySel.value==='car')delete go.by}
    var e=ex||{id:'e'+Date.now()+'sh',type:'car',title:'',endDate:'',vakta:'',shastra:'',portion:'',session:'',car:'',cars:[],driver:'',phone:'',flight:'',yajman:'',notes:'',photos:[],auto:tag,saints:own};
    e.date=prev&&prev.end<q.start?prev.end:q.start;e.start=L;e.end=A||plusHr(L);e.from=fromP;e.to=q.place;e.place=q.place;e.tour=t.id;e.title=(fromP?fromP+' to ':'')+q.place;if(bySel&&bySel.value!=='car')e.by=bySel.value;if(!ex)state.events.push(e)})();
   // The shift leaving this mandir belongs to the next mandir: its From follows the mandir chosen here (its To and location stay the mandir it goes to).
@@ -1891,8 +1897,8 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
   h('div',{class:'f'},h('label',{text:'Time zone'}),tzSelS,h('p',{class:'note',style:'margin:2px 0 0',text:'Times for this stay are in this zone. Other saints see them in their own phone time.'})),
   field('start','From date','date',q.start),
   bySel?h('div',{class:'f'},h('label',{text:'Travel there by'}),bySel):null,
-  field('shL','Leave previous mandir at','time',(shEv()||{}).start||'12:00'),
-  (function(){var d=field('shA','Reach this mandir at','time',(shEv()||{}).end||plusHr((shEv()||{}).start||'12:00'));if(!(shEv()||{}).end)F.shA.dataset.auto='1';if(!shEv()){F.shL.dataset.def='1';F.shL.addEventListener('input',function(){F.shL.dataset.def=''});F.shL.addEventListener('change',function(){F.shL.dataset.def=''})}F.shA.addEventListener('input',function(){F.shA.dataset.auto='0'});F.shL.addEventListener('change',function(){if(F.shL.value&&(!F.shA.value||F.shA.dataset.auto==='1')){F.shA.value=plusHr(F.shL.value);F.shA.dataset.auto='1'}});return d})(),
+  field('shL','Leave previous mandir at','time',(shEv()||goOut||{}).start||'12:00'),
+  (function(){var d=field('shA','Reach this mandir at','time',(shEv()||goOut||{}).end||plusHr((shEv()||goOut||{}).start||'12:00'));if(!(shEv()||goOut||{}).end)F.shA.dataset.auto='1';if(!shEv()){F.shL.dataset.def='1';F.shL.addEventListener('input',function(){F.shL.dataset.def=''});F.shL.addEventListener('change',function(){F.shL.dataset.def=''})}F.shA.addEventListener('input',function(){F.shA.dataset.auto='0'});F.shL.addEventListener('change',function(){if(F.shL.value&&(!F.shA.value||F.shA.dataset.auto==='1')){F.shA.value=plusHr(F.shL.value);F.shA.dataset.auto='1'}});return d})(),
   field('end','To date','date',q.end),
   field('shO','Leave this mandir at','time',shO0||'12:00'),
   (function(){var d=field('shT','Going to','text',shTd);var sel=h('select',{'aria-label':'Going to'});[['','Choose a mandir']].concat(plOpts,[['__new','+ Other place (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
@@ -1927,7 +1933,7 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
   vkBox['2'],
   (!isNew&&oddDays)?h('label',{style:'display:flex;gap:8px;align-items:flex-start;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px'},ovrCk,'Apply these times to every day, including '+oddDays+' program'+(oddDays===1?'':'s')+' I changed by hand'):null,
   h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel'))));
- modal.append(form);colDraw();F.place.addEventListener('input',colDraw);if(placeSel)placeSel.addEventListener('change',colDraw);dis();vkInit();document.body.append(modal);backable(modal);calFields(F,['start','end'],t);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
+ modal.append(form);if(goOut)fillTimes(q.place);colDraw();F.place.addEventListener('input',colDraw);if(placeSel)placeSel.addEventListener('change',colDraw);dis();vkInit();document.body.append(modal);backable(modal);calFields(F,['start','end'],t);if(placeSel&&!placeSel.value)placeSel.focus();else if(!F.place.hidden)F.place.focus()}
 
 var SUMORDER=['parayan','katha','padramani','vastu','sabha','rasotsav','pravachan','outing','flight','car','other'];
 function rangeLabel(e){return e.endDate&&e.endDate!==e.date?fmt(e.date)+' – '+fmt(e.endDate):fmt(e.date)}
