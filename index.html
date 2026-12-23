@@ -1576,11 +1576,18 @@ function openTour(t){
  function addTmp(){var n=tmpIn.value.trim();if(!n)return;if(q.tmp.indexOf(n)<0)q.tmp.push(n);tmpIn.value='';drawTmp();if(ready){fillR()}}
  tmpIn.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();addTmp()}});
  drawTmp();
+ q.mandirs=q.mandirs||[];
+ var mdBox=h('div',{style:'display:flex;flex-wrap:wrap;gap:6px'});
+ function drawMd(){mdBox.textContent='';q.mandirs.forEach(function(n,i){mdBox.append(h('span',{class:'chip hl',style:'gap:6px;cursor:default'},n,h('button',{type:'button','aria-label':'Remove '+n,class:'btn sm',style:'padding:0 7px',onclick:function(){q.mandirs.splice(i,1);drawMd()}},'×')))});if(!q.mandirs.length)mdBox.append(h('span',{class:'note',text:'None yet.'}))}
+ var mdIn=h('input',{type:'text',placeholder:'Mandir name, e.g. Harrow',autocomplete:'off',style:'flex:1;min-width:0'});
+ function addMd(){var n=mdIn.value.trim();if(!n)return;if(!q.mandirs.some(function(x){return nrm(x)===nrm(n)}))q.mandirs.push(n);mdIn.value='';drawMd()}
+ mdIn.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();addMd()}});
+ drawMd();
  var modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':isNew?'Add tour':'Edit tour'});
  var delBtn=delIcon(h('button',{class:'btn danger',type:'button',title:T('Delete'),'aria-label':T('Delete'),style:'padding:6px 9px;line-height:0',onclick:function(){var sids={};(q.stays||[]).forEach(function(x){sids[x.id]=1});var mine=function(e){return e.tour===q.id||(e.auto&&sids[String(e.auto).split(':')[0]])},nE=state.events.filter(mine).length;
   if(!confirm('Delete this tour, its mandirs and its '+nE+' event'+(nE===1?'':'s')+'? This cannot be undone.'))return;state.events=state.events.filter(function(e){return !mine(e)});state.tours=state.tours.filter(function(x){return x.id!==q.id});syncStays();ui.tourOpen='';ui.dirty++;modal.remove();render()}}));
  var form=h('form',{class:'form',onsubmit:function(x){x.preventDefault();
-  addTmp();
+  addTmp();addMd();
   q.name=F.name.value.trim();if(!q.name){F.name.focus();return}
   q.nameGu=F.nameGu.value.trim();if(!q.nameGu)delete q.nameGu;
   q.start=F.start.value||d;q.end=F.end.value&&F.end.value>=q.start?F.end.value:q.start;if(stSel.value)q.status=stSel.value;else delete q.status;
@@ -1598,6 +1605,7 @@ function openTour(t){
   field('name','Tour name','text',q.name),
   field('nameGu','Tour name in Gujarati','text',q.nameGu||''),
   h('div',{class:'two'},field('start','Start date','date',q.start),field('end','End date','date',q.end)),
+  h('div',{class:'f'},h('span',{class:'lab',text:'Mandirs (this tour)'}),h('p',{class:'note',style:'margin:0',text:'Add the mandirs for this tour. They show in the list when you add a mandir.'}),mdBox,h('div',{class:'row',style:'gap:8px;align-items:center'},mdIn,h('button',{class:'btn sm',type:'button',onclick:addMd},'+ Add'))),
   h('div',{class:'f'},h('label',{text:'Status'}),stSel,h('p',{class:'note',style:'margin:2px 0 0',text:'Auto follows the dates. Choose Finished or Ongoing only to override them.'})),
   h('div',{class:'f'},h('span',{class:'lab',text:T('Saints')}),h('p',{class:'note',style:'margin:0',text:'Tick the saints on this tour. Saints marked as guests appear in the forms only on this tour\u2019s dates.'}),checks),
   h('div',{class:'f'},h('span',{class:'lab',text:'Temporary saints (this tour only)'}),h('p',{class:'note',style:'margin:0',text:'Add anyone who is only on this tour, such as a guest or a driver. They appear as the first options when you add an event and choose this tour.'}),tmpBox,h('div',{class:'row',style:'gap:8px;align-items:center'},tmpIn,h('button',{class:'btn sm',type:'button',onclick:addTmp},'+ Add'))),
@@ -1805,6 +1813,7 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
  var tzSelS=tzSelect(q.tz||'','Auto (from the place: '+(tzShort(guessTz(q.place,q.region))||'unknown')+')');
  var seenP={},plOpts=[];
  t.stays.forEach(function(x){var k=nrm(x.place);if(x.place&&x.place!=='India'&&!seenP[k]){seenP[k]=x;plOpts.push([x.place,x.place])}});
+(t.mandirs||[]).forEach(function(n){var k=nrm(n);if(!seenP[k]){seenP[k]={place:n};plOpts.push([n,n])}});
  var placeF=field('place','Mandir / place','text',q.place),placeSel=null;
  if(plOpts.length){
   placeSel=(function(opts,val){var e=h('select',{});opts.forEach(function(o){var op=h('option',{value:o[0],text:o[1]});if(o[0]===val)op.selected=true;e.append(op)});return e})([['','Choose a mandir']].concat(plOpts,[['__new','+ New mandir (type the name)']]),(q.place&&seenP[nrm(q.place)])?seenP[nrm(q.place)].place:(q.place?'__new':''));
