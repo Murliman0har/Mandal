@@ -1258,7 +1258,7 @@ function whereEyeEls(d,st,ovF,ovFIds,sOn){
 
 function calFields(F,keys,t){keys.forEach(function(k){var el=F[k];if(!el)return;el.readOnly=true;el.style.cursor='pointer';el.addEventListener('click',function(ev){ev.preventDefault();openMonth(el.value||ui.date,{tour:t||null,sel:el.value,onPick:function(d){el.value=d;el.dispatchEvent(new Event('change',{bubbles:true}))}})})})}
 function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;var meOnly=false;try{meOnly=!!ME&&localStorage.getItem('calMe')==='1'}catch(x){}loadBhuj();var ym=d0.slice(0,7),modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Calendar'}),ct=(opts&&opts.tour)||(function(){var ts=visT(),one=selTours();if(one.length===1)return one[0];var m=ts.filter(function(t){return t.start<=d0&&d0<=t.end&&(t.saints||[]).indexOf(ME)>-1}).sort(function(a,b){return diff(a.start,a.end)-diff(b.start,b.end)})[0];return m||ts.filter(function(t){return t.start<=d0&&d0<=t.end})[0]||null})(),cols=['#e8903a','#7a5af0','#2f9e8f','#d4546a','#4a8fd0','#a0802f','#6a8f3a'],cmap={};
- var box=h('div',{class:'form',style:'width:100%;max-width:560px;padding:10px'});
+ var box=h('div',{class:'form',style:'width:100%;max-width:560px;padding:10px'}),mainBox=box;
  var undoFn=null,held=false,htm=null,hx=0,hy=0;
  var canHold=function(){return !(opts&&opts.onPick)&&!!ct&&ui.canEdit&&!ui.viewAs&&canEditTour(ct)};
  var unhold=function(){if(htm){clearTimeout(htm);htm=null}};
@@ -1330,6 +1330,7 @@ function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;var meOnly=
    g.append(wk)}
   box.append(g);box.append(h('div',{class:'row',style:'margin-top:8px'},h('button',{class:'btn',type:'button',onclick:function(){if(opts&&opts.onPick){modal.remove();opts.onPick(today());return}ui.date=calClamp(today());modal.remove();render()}},'Today'),undoFn?h('button',{class:'btn',type:'button',onclick:function(){var u=undoFn;undoFn=null;u();draw()}},'Undo move'):null,canHold()?h('span',{class:'note',text:'Hold a mandir bar to edit it, a 🚗/✈️ day to drag it, or another day to add a mandir.'}):null,opts&&opts.clear?h('button',{class:'btn',type:'button',onclick:function(){modal.remove();opts.onPick('')}},'Clear'):null,h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},'Close')));
   var kids=[].slice.call(box.children),foot=kids.pop(),fixedTop=kids.length>2?kids.shift():null,vw=h('div',{});kids.forEach(function(k){vw.append(k)});
+  if(box===mainBox){var gg=kids[kids.length-1],clip=h('div',{style:'position:relative'}),rz=h('button',{type:'button',style:'position:absolute;top:6px;right:6px;z-index:5;display:none;padding:3px 10px;border-radius:999px;border:1px solid #e8731a;background:#fff;color:#e8731a;font-weight:700;font-size:12px',onclick:function(ev){ev.stopPropagation();zoomTo(1,0,0,true)},text:'1\u00d7'});vw.append(clip);clip.append(gg);clip.append(rz);curG=gg;curClip=clip;curRz=rz;zm.z=1;zm.x=0;zm.y=0}
   box.textContent='';if(fixedTop)box.append(fixedTop);box.append(vw);box.append(foot);curV=vw;
   if(inFrom){vw.style.transform='translateX('+inFrom+'px)';vw.style.opacity='0';vw.getBoundingClientRect();vw.style.transition='transform .2s ease-out, opacity .2s';vw.style.transform='translateX(0)';vw.style.opacity='1';inFrom=0}}
  var inFrom=0,curV=null,sx=null,sy=null,lk=0,gh=null,gdir=0,gW=0,gym='',busy=false,
@@ -1341,7 +1342,17 @@ function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;var meOnly=
   gb.setAttribute('aria-hidden','true');modal.appendChild(gb);gh=gb;gdir=dir},
  setP=function(mv){box.style.transform='translateX('+mv+'px)';if(gh)gh.style.transform='translateX('+((gdir>0?gW:-gW)+mv)+'px)'};
  box.style.touchAction='pan-y';
- box.addEventListener('touchstart',function(e){if(busy||e.touches.length!==1){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY;lk=0},{passive:true});
+ var zm={z:1,x:0,y:0},curG=null,curClip=null,curRz=null,pz=null,pan=null;
+ var zApply=function(anim){if(!curG||!curClip)return;var on=zm.z>1.001;curG.style.transformOrigin='0 0';curG.style.transition=anim?'transform .2s ease-out':'none';curG.style.transform=on?'translate('+zm.x+'px,'+zm.y+'px) scale('+zm.z+')':'';curClip.style.overflow=on?'hidden':'';curClip.style.borderRadius=on?'10px':'';if(curRz)curRz.style.display=on?'block':'none'};
+ var zClamp=function(){if(!curClip)return;var W=curClip.clientWidth,H=curClip.clientHeight;zm.z=Math.max(1,Math.min(3,zm.z));zm.x=Math.min(0,Math.max(W-W*zm.z,zm.x));zm.y=Math.min(0,Math.max(H-H*zm.z,zm.y))};
+ var zoomTo=function(z,x,y,anim){zm.z=z;zm.x=x;zm.y=y;zClamp();zApply(anim)};
+ var tDist=function(e){var a=e.touches[0],b=e.touches[1];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
+ var tCen=function(e){var r=curClip.getBoundingClientRect(),a=e.touches[0],b=e.touches[1];return {x:(a.clientX+b.clientX)/2-r.left,y:(a.clientY+b.clientY)/2-r.top}};
+ box.addEventListener('touchstart',function(e){if(e.touches.length===2&&curClip){sx=null;pan=null;var c=tCen(e);pz={d:tDist(e)||1,z:zm.z,u:{x:(c.x-zm.x)/zm.z,y:(c.y-zm.y)/zm.z}};return}pz=null;if(e.touches.length===1&&zm.z>1.001){var t=e.touches[0];pan={x:t.clientX,y:t.clientY,tx:zm.x,ty:zm.y}}else pan=null},{passive:true});
+ box.addEventListener('touchmove',function(e){if(pz&&e.touches.length===2&&curClip){var c=tCen(e);zm.z=Math.max(1,Math.min(3,pz.z*tDist(e)/pz.d));zm.x=c.x-pz.u.x*zm.z;zm.y=c.y-pz.u.y*zm.z;zClamp();zApply(false)}else if(pan&&e.touches.length===1){var q=e.touches[0];zm.x=pan.tx+q.clientX-pan.x;zm.y=pan.ty+q.clientY-pan.y;zClamp();zApply(false)}},{passive:true});
+ box.addEventListener('touchend',function(e){if(pz){if(e.touches.length<2){pz=null;if(zm.z<1.05)zoomTo(1,0,0,true)}return}if(pan&&e.touches.length===0)pan=null},{passive:true});
+ box.addEventListener('touchcancel',function(){pz=null;pan=null},{passive:true});
+ box.addEventListener('touchstart',function(e){if(busy||e.touches.length!==1||zm.z>1.001){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY;lk=0},{passive:true});
  box.addEventListener('touchmove',function(e){if(sx==null||busy)return;var t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
   if(!lk){if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.2){lk=1;box.style.transition='none'}else if(Math.abs(dy)>10)lk=2}
   if(lk!==1)return;var dir=dx<0?1:-1;if(dx!==0&&gdir!==dir)mkG(dir);setP(dx)},{passive:true});
