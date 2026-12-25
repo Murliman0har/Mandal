@@ -762,7 +762,8 @@ function evTitle(e){if(!e)return '';if(lang==='gu'){var g=String(e.titleGu||'').
 function isShift(e){return !!e&&(e.type==='car'||(e.type==='flight'&&String(e.from||'').trim()!==''&&String(e.to||'').trim()!==''&&nrm(e.from)!==nrm(e.to)))}
 function byFlight(e){return !!e&&(e.type==='flight'||(e.type==='car'&&e.by==='flight'))}
 function byTrain(e){return !!e&&e.type==='car'&&e.by==='train'}
-function evTypeLabel(e){var o=e&&e.type==='other'?String(e.otherLabel||'').trim():'';if(o)return o;if(e&&e.type==='car'&&e.by==='flight')return typeLabel('car')+' \u2708\uFE0F';if(byTrain(e))return typeLabel('car')+' \ud83d\ude86';return typeLabel(e.type)}
+function utsavName(e){var u=e&&e.type==='sabha'?String(e.utsav||'').trim():'';if(!u||lang!=='gu')return u;var r=tr(u);if(r!==u)return r;var a=guAuto(u);return a!==u?dg(a):u}
+function evTypeLabel(e){if(utsavName(e))return utsavName(e);var o=e&&e.type==='other'?String(e.otherLabel||'').trim():'';if(o)return o;if(e&&e.type==='car'&&e.by==='flight')return typeLabel('car')+' \u2708\uFE0F';if(byTrain(e))return typeLabel('car')+' \ud83d\ude86';return typeLabel(e.type)}
 function typeLabel(k){if(k==='patotsav')return lang==='gu'?TG.patotsav:'Patotsav';return lang==='gu'&&TG[k]?TG[k]:TYPES[k]||k}
 function carLabel(c){return (lang==='gu'?CG[c]:CARS[c])||''}
 function dayOf(a,b){return lang==='gu'?'દિવસ '+dg(a)+' / '+dg(b):'Day '+a+' of '+b}
@@ -1524,8 +1525,8 @@ function planDetail(t){
  var colMap=tourColors(t);
  t.stays.forEach(function(s){
   var n=diff(s.start,s.end)+1,seen={},tags=[];
-  state.events.forEach(function(e){if(['parayan','katha','pothiyatra','padramani','vastu','outing','sabha','rasotsav','pravachan'].indexOf(e.type)>-1&&e.date<=s.end&&(e.endDate||e.date)>=s.start&&(nrm(e.place)===nrm(s.place)||(!state.stays.some(function(x){return nrm(x.place)===nrm(e.place)})&&(stayFor(e.type==='parayan'?serStart(e):e.date)||{}).id===s.id))){var dd=e.date<s.start?s.start:e.date;if(!seen[e.type]||dd<seen[e.type])seen[e.type]=dd}});
-  Object.keys(seen).forEach(function(ty){tags.push(h('span',{class:'tag t-'+ty,role:'link',tabindex:'0',style:'cursor:pointer',text:typeLabel(ty),onclick:function(ev){ev.stopPropagation();ev.preventDefault();ui.date=seen[ty];ui.view='day';render();window.scrollTo(0,0);setTimeout(function(){var c=document.querySelector('.ev.t-'+ty);if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},150)}}))});
+  state.events.forEach(function(e){if(['parayan','katha','pothiyatra','padramani','vastu','outing','sabha','rasotsav','pravachan'].indexOf(e.type)>-1&&e.date<=s.end&&(e.endDate||e.date)>=s.start&&(nrm(e.place)===nrm(s.place)||(!state.stays.some(function(x){return nrm(x.place)===nrm(e.place)})&&(stayFor(e.type==='parayan'?serStart(e):e.date)||{}).id===s.id))){var dd=e.date<s.start?s.start:e.date,sk=e.type+(utsavName(e)?'|'+utsavName(e):'');if(!seen[sk]||dd<seen[sk])seen[sk]=dd}});
+  Object.keys(seen).forEach(function(sk){var ty=sk.split('|')[0],un=sk.slice(ty.length+1);tags.push(h('span',{class:'tag t-'+ty,role:'link',tabindex:'0',style:'cursor:pointer',text:un||typeLabel(ty),onclick:function(ev){ev.stopPropagation();ev.preventDefault();ui.date=seen[sk];ui.view='day';render();window.scrollTo(0,0);setTimeout(function(){var c=document.querySelector('.ev.t-'+ty);if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},150)}}))});
   var mc=colMap[nrm(s.place)],sub=s.saints&&s.saints.length,strip=mc?'background:linear-gradient('+mc+','+mc+') left top/8px 100% no-repeat,'+(sub?'linear-gradient(rgba(214,69,69,.14),rgba(214,69,69,.14)),var(--surface)':'color-mix(in srgb,'+mc+' 10%,var(--surface))')+';padding-left:20px;':'';
   root.append(h('div',{style:'display:flex;flex-direction:column;gap:4px'},
    h('button',{class:'stay'+(cur&&cur.id===s.id?' cur':'')+(t.private?'':' wt'),style:strip+(sub?'border-color:#d64545'+(mc?'':';background:rgba(214,69,69,.14)'):''),type:'button','aria-label':trPlace(s.place)+(t.private?'':', '+fmt(s.start,yo)+(s.start===s.end?'':' – '+fmt(s.end,yo))),onclick:function(){ui.date=s.start;ui.view='day';render();window.scrollTo(0,0)}},
@@ -1973,7 +1974,7 @@ function sumView(){
  root.append(h('div',{class:'tiles',id:'sumTiles'},SUMORDER.map(function(k){return h('button',{class:'tile t-'+k,type:'button','aria-expanded':ui.sumOpen===k?'true':'false',onclick:function(){ui.sumOpen=ui.sumOpen===k?'':k;render();if(ui.sumOpen)setTimeout(function(){var el=document.getElementById('sumDetail');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},40)}},h('b',{text:dg(count(k))}),h('span',{text:typeLabel(k)}),h('small',{text:sub(k)||' '}))})));
  if(ui.sumOpen){var k=ui.sumOpen,rows=[];
   if(k==='parayan')sers.forEach(function(o){rows.push(h('button',{class:'li',type:'button',onclick:function(){goDay(o.date)}},h('span',{class:'a',text:tr(o.title)+' · '+trPlace(o.place)}),h('span',{class:'b',text:dg(o.n)+' '+T('sessions')}),h('span',{class:'b',text:fmt(o.date)+' – '+fmt(o.end)}),h('span')))});
-  else if(k!=='katha')by[k].forEach(function(e){rows.push(h('button',{class:'li',type:'button',onclick:function(){goDay(e.date)}},h('span',{class:'a',text:(evTitle(e)||(k==='other'?evTypeLabel(e):typeLabel(k)))+(((k==='katha'||k==='vastu')&&e.vakta)?' · '+sName(e.vakta):'')}),h('span',{class:'b',text:rangeLabel(e)}),h('span',{class:'b',text:trPlace(e.place)}),h('span')))});
+  else if(k!=='katha')by[k].forEach(function(e){rows.push(h('button',{class:'li',type:'button',onclick:function(){goDay(e.date)}},h('span',{class:'a',text:(utsavName(e)?utsavName(e)+(evTitle(e)?' · '+evTitle(e):''):evTitle(e)||(k==='other'?evTypeLabel(e):typeLabel(k)))+(((k==='katha'||k==='vastu')&&e.vakta)?' · '+sName(e.vakta):'')}),h('span',{class:'b',text:rangeLabel(e)}),h('span',{class:'b',text:trPlace(e.place)}),h('span')))});
   if(k==='parayan'){var pc={},pd={};by.parayan.forEach(function(e){var v=e.vakta||'';pc[v]=(pc[v]||0)+1;if(sessDone(e))pd[v]=(pd[v]||0)+1});
    // finished sessions out of all of this vakta's sessions, e.g. 0/22 now, 1/22 once the first one is over
    function fr(v){return dg(pd[v]||0)+'/'+dg(pc[v])}
@@ -2311,6 +2312,7 @@ function openForm(ev){
   tours.length?field('tour',lang==='gu'?'યાત્રા':'Tour',tourSel):null,
   field('type',T('Type'),typeSel),
   grp('oth',[field('otherLabel','Write your own label (shown instead of "Other")',inp('otherLabel','text',e.otherLabel)),colorField()]),
+  grp('uts',[field('utsav','Which Utsav (shown instead of "Utsav")',inp('utsav','text',e.utsav))]),
   field('title',T('Title'),inp('title','text',e.title)),
   field('titleGu','Title in Gujarati (shown when the app is in Gujarati)',inp('titleGu','text',e.titleGu),h('p',{class:'note',style:'margin:2px 0 0',text:'Filled in automatically from the English title. Change it if it is wrong.'})),
   h('div',{class:'two'},field('date',T('Date'),inp('date','date',e.date)),field('endDate',T('Last day (multi-day only)'),inp('endDate','date',e.endDate))),
@@ -2333,7 +2335,7 @@ function openForm(ev){
   pics,
   h('div',{class:'row',style:'justify-content:space-between'},
    h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel')))));
- function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight';if(F.by&&F.flight2)wrap(F.flight2).hidden=!(t==='car'&&F.by.value==='flight');if(F.by&&F.train2)wrap(F.train2).hidden=!(t==='car'&&F.by.value==='train')}
+ function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.uts.hidden=t!=='sabha';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight';if(F.by&&F.flight2)wrap(F.flight2).hidden=!(t==='car'&&F.by.value==='flight');if(F.by&&F.train2)wrap(F.train2).hidden=!(t==='car'&&F.by.value==='train')}
  function wrap(el){return el.parentNode}
  function isSer(){return isNew&&typeSel.value==='parayan'&&pkindSel.value!=='one'}
  function sync2(){sync();var t=typeSel.value,ser=isSer();
@@ -2359,7 +2361,7 @@ function openForm(ev){
      inp.hidden=true;inp.value=sel.value;inp.dispatchEvent(new Event('input'));var d=drvs().find(function(x){return x.name===sel.value});if(ph)ph.value=d&&d.phone?d.phone:(sel.value?ph.value:'')});
     draw();return draw};
    var redraw=window.__drvPick(F.driver,F.phone);if(F.tour)F.tour.addEventListener('change',function(){redraw();if(typeof drawCars==='function')drawCars()})})();
-  if(pEdit){[typeSel,F.title,F.titleGu,F.place,F.session,F.shastra,F.portion,tzSelE,F.tour].forEach(function(x){if(x)wrap(x).hidden=true});wrap(F.date).parentNode.hidden=true;groups.yajman.hidden=true;groups.oth.hidden=true}}
+  if(pEdit){[typeSel,F.title,F.titleGu,F.place,F.session,F.shastra,F.portion,tzSelE,F.tour].forEach(function(x){if(x)wrap(x).hidden=true});wrap(F.date).parentNode.hidden=true;groups.yajman.hidden=true;groups.oth.hidden=true;groups.uts.hidden=true}}
  typeSel.addEventListener('change',sync2);pkindSel.addEventListener('change',sync2);sync2();
   // Changing the tour changes who can be Vakta.
   // Who can be chosen depends on the tour, and on the type (Pravakta = anyone on the tour).
@@ -2381,7 +2383,7 @@ function openForm(ev){
   ['date','endDate'].forEach(function(k){var el=F[k];if(!el)return;el.readOnly=true;el.style.cursor='pointer';el.addEventListener('click',function(ev){ev.preventDefault();var t=tours.find(function(x){return x.id===tourSel.value})||null;openMonth(el.value||(F.date&&F.date.value)||ui.date,{tour:t,sel:el.value,clear:k==='endDate',onPick:function(d){el.value=d;el.dispatchEvent(new Event('change',{bubbles:true}))}})})});
  function commit(){
   var t=typeSel.value;
-  e.type=t;if(t==='other'&&F.otherLabel.value.trim())e.otherLabel=F.otherLabel.value.trim();else delete e.otherLabel;if(t==='other'&&F.color.value)e.color=F.color.value;else delete e.color;e.title=F.title.value.trim();if(F.titleGu.value.trim())e.titleGu=F.titleGu.value.trim();else delete e.titleGu;e.date=F.date.value;e.endDate=F.endDate.value&&F.endDate.value>F.date.value?F.endDate.value:'';
+  e.type=t;if(t==='other'&&F.otherLabel.value.trim())e.otherLabel=F.otherLabel.value.trim();else delete e.otherLabel;if(t==='sabha'&&F.utsav.value.trim())e.utsav=F.utsav.value.trim();else delete e.utsav;if(t==='other'&&F.color.value)e.color=F.color.value;else delete e.color;e.title=F.title.value.trim();if(F.titleGu.value.trim())e.titleGu=F.titleGu.value.trim();else delete e.titleGu;e.date=F.date.value;e.endDate=F.endDate.value&&F.endDate.value>F.date.value?F.endDate.value:'';
   if(tzSelE.value)e.tz=tzSelE.value;else delete e.tz;
   if(tourSel.value)e.tour=tourSel.value;else delete e.tour;
   e.start=F.start.value;e.end=F.end.value;e.place=F.place.value.trim();e.notes=F.notes.value.trim();
