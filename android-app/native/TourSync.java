@@ -171,7 +171,7 @@ public class TourSync {
     return dg(c, r) + "\u0aae\u0abe\u0a82";
   }
 
-  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date, id, vakta; int day; boolean multi, now; }
+  static class Ev { long start, end; String label, place, type, title, st, en, phone, yajman, date, id, vakta, pravakta; int day; boolean multi, now; }
 
   static List<Ev> upcoming(Context c) {
     List<Ev> out = new ArrayList<Ev>();
@@ -214,7 +214,7 @@ public class TourSync {
           else if (!type.isEmpty()) title = Character.toUpperCase(type.charAt(0)) + type.substring(1);
         }
         v.multi = !endDate.equals(date);
-        v.id = e.optString("id", ""); v.vakta = e.optString("vakta", "");
+        v.id = e.optString("id", ""); v.vakta = e.optString("vakta", ""); v.pravakta = pravaktaFor(evs, e);
         if ("parayan".equals(type)) {
           TreeSet<String> ds = ser.get(title0(e));
           if (ds != null && ds.size() > 1) { int n = 0; for (String x : ds) { n++; if (x.equals(date)) break; } v.day = n; }
@@ -228,6 +228,25 @@ public class TourSync {
       Collections.sort(out, new Comparator<Ev>() { public int compare(Ev a, Ev b) { return Long.compare(a.start, b.start); } });
     } catch (Exception ex) { }
     return out;
+  }
+
+  // {pravakta}: the Pravakta of the Pravachan on the same day (and place), the one closest in time; a Pravachan is its own.
+  static String pravaktaFor(JSONArray evs, JSONObject e) {
+    if ("pravachan".equals(e.optString("type"))) return e.optString("vakta", "");
+    String date = e.optString("date"), place = e.optString("place"), best = "";
+    int at = minutes(e.optString("start")), gap = Integer.MAX_VALUE;
+    for (int i = 0; i < evs.length(); i++) {
+      JSONObject p = evs.optJSONObject(i);
+      if (p == null || !"pravachan".equals(p.optString("type")) || !date.equals(p.optString("date")) || p.optString("vakta").isEmpty()) continue;
+      String pp = p.optString("place");
+      if (!place.isEmpty() && !pp.isEmpty() && !place.equalsIgnoreCase(pp)) continue;
+      int g = Math.abs(minutes(p.optString("start")) - at);
+      if (g < gap) { gap = g; best = p.optString("vakta"); }
+    }
+    return best;
+  }
+  static int minutes(String hm) {
+    try { String[] x = hm.split(":"); return Integer.parseInt(x[0]) * 60 + Integer.parseInt(x[1]); } catch (Exception ex) { return 0; }
   }
 
   static String title0(JSONObject e) { return e.optString("title", "") + "|" + e.optString("place", ""); }
@@ -455,9 +474,10 @@ public class TourSync {
     } catch (Exception ex) { }
   }
 
-  static String resolveText(String t, Ev e) {
+  static String resolveText(Context c, String t, Ev e) {
     return t.replace("{title}", e.title.isEmpty() ? typeName(e.type) : e.title).replace("{place}", e.place)
-      .replace("{time}", clock(e.start)).replace("{yajman}", e.yajman).replace("{type}", typeName(e.type));
+      .replace("{time}", clock(e.start)).replace("{yajman}", e.yajman).replace("{type}", typeName(e.type))
+      .replace("{vakta}", saintName(c, e.vakta)).replace("{pravakta}", saintName(c, e.pravakta));
   }
 
   static void scheduleAlarms(Context c) {
@@ -501,7 +521,7 @@ public class TourSync {
           if (gu(c)) phrase = endA ? (m > 0 ? dg(c, m + " " + w(c, "min")) + "\u0aae\u0abe\u0a82 " + "\u0aaa\u0ac2\u0ab0\u0ac1\u0a82" : w(c, "has ended"))
             : (m > 0 ? dg(c, m + " " + w(c, "min")) + "\u0aae\u0abe\u0a82 " + "\u0ab6\u0ab0\u0ac2" : w(c, "is starting now"));
           i.putExtra("bd", typeName(c, e.type) + " · " + phrase + (e.place.isEmpty() ? "" : " · " + e.place));
-          String spk = sound ? resolveText(a.optString("text", ""), e) : "";
+          String spk = sound ? resolveText(c, a.optString("text", ""), e) : "";
           if (!spk.isEmpty()) voices.add(spk);
           i.putExtra("sp", spk);
           i.putExtra("ev", e.id); i.putExtra("c", code);

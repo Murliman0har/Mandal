@@ -2909,7 +2909,7 @@ var NTYPES=[['parayan','Parayan','#C62828'],['katha','Katha','#A21C5B'],['pothiy
 function isApp(){return !!window.TourBridge}
 function nPrefs(){if(ui.viewAs)return JSON.parse(JSON.stringify(ui.viewAs.row.notif||{}));var p={};try{p=JSON.parse(localStorage.getItem('notifPrefs')||'{}')||{}}catch(x){}return p}
 function nSavePrefs(p){if(ui.viewAs){vaSave({notif:p});return}try{localStorage.setItem('notifPrefs',JSON.stringify(p))}catch(x){}try{window.TourBridge&&TourBridge.setPrefs(JSON.stringify(p))}catch(x){}ssPush()}
-function nSample(t){return String(t||'').replace(/\{title\}/g,'Rampar').replace(/\{place\}/g,'Ramparvekra').replace(/\{time\}/g,'7:40 AM').replace(/\{yajman\}/g,'Laji devji kerai').replace(/\{type\}/g,'Vastu')}
+function nSample(t){return String(t||'').replace(/\{title\}/g,'Rampar').replace(/\{place\}/g,'Ramparvekra').replace(/\{time\}/g,'7:40 AM').replace(/\{yajman\}/g,'Laji devji kerai').replace(/\{type\}/g,'Vastu').replace(/\{vakta\}/g,'દેવજીવન દાસ').replace(/\{pravakta\}/g,'નંદકિશોર દાસજી')}
 function nSpeak(t){t=nSample(t).trim();if(!t)return;try{if(window.TourBridge&&TourBridge.speak){TourBridge.speak(t);return}}catch(x){}try{var u=new SpeechSynthesisUtterance(t);u.lang=/[઀-૿]/.test(t)?'gu-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(x){}}
 function openNotif(){
  var prefs=nPrefs(),cfg={types:{}},loaded=false,open={},msg='',dirty=false,failed=false;
@@ -2926,7 +2926,7 @@ function openNotif(){
   if(!l)box.append(h('p',{class:'note',style:'margin:6px 0 0',text:'Not set yet: the phone gives one silent reminder 30 minutes before. Add an alert below to change that.'}));
   (l||[]).forEach(function(x,i){var ta=h('textarea',{rows:'2',placeholder:'What should the phone say? e.g. {title} starts in 10 minutes',style:'width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;resize:none;background:var(--surface);color:var(--fg)'});ta.value=x.text||'';
    ta.addEventListener('input',function(){x.text=ta.value;dirty=true});
-   var chips=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'});['{title}','{place}','{time}','{yajman}'].forEach(function(tok){chips.append(h('button',{type:'button',class:'btn sm',style:'padding:2px 8px;font-size:12px',onclick:function(){ins(ta,x,tok)}},tok))});
+   var chips=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'});['{title}','{place}','{time}','{yajman}'].concat(t==='katha'||t==='parayan'?['{vakta}','{pravakta}']:t==='pravachan'?['{pravakta}']:[]).forEach(function(tok){chips.append(h('button',{type:'button',class:'btn sm',style:'padding:2px 8px;font-size:12px',onclick:function(){ins(ta,x,tok)}},tok))});
    box.append(h('div',{style:'display:flex;flex-direction:column;gap:6px'},
     h('div',{class:'row',style:'align-items:center;flex-wrap:nowrap'},h('span',{style:'font-weight:700;font-size:13px;background:#FFF3E6;color:#C2410C;border:1px solid #F5CFA8;padding:3px 10px;border-radius:99px',text:whenLabel(x)}),h('span',{style:'flex:1'}),
      h('button',{type:'button',class:'btn sm','aria-label':'Play',onclick:function(){nSpeak(ta.value)}},'▶'),
