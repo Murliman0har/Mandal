@@ -1018,10 +1018,9 @@ function openCashDue(){var modal=h('div',{class:'modal',role:'dialog','aria-moda
   box.append(h('button',{class:'btn',type:'button',onclick:function(){cashDue().forEach(function(p){CS.later[p.t.id+'|'+p.key]=1});modal.remove()}},'Later'))}
  modal.append(box);document.body.append(modal);backable(modal);draw()}
 function cashBusyScreen(){var a=document.activeElement;return !!document.querySelector('.modal,.drawer')||!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
-// Always fetch the newest list first, so a seva another editor already entered is not asked again.
+// No popup asking for seva: seva is added from the Cashier. This only keeps the cash list in step.
 function cashTick(){if(!ui.authed||!ui.canEdit||document.visibilityState!=='visible')return;cashInit();
- if(cashPending()||(Date.now()-CS.at>25000&&document.querySelector('[data-cash]')))cashSync();if(cashBusyScreen()||!cashDue().length)return;
- cashSync().then(function(ok){if(!ok||cashBusyScreen())return;var l=cashDue();if(!l.length)return;if(l.length===1)openCashIn(l[0].t,{pre:l[0],ask:true});else openCashDue()})}
+ if(cashPending()||(Date.now()-CS.at>25000&&document.querySelector('[data-cash]')))cashSync()}
 setTimeout(cashTick,5000);setInterval(cashTick,30000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(cashTick,1500)});window.addEventListener('online',function(){cashSync()});
 function canEditTour(t){return !scoped()||ui.editTours.indexOf(t.id)>-1}
 // Per event: an editor of a tour can change only that tour's events, even on days another tour also covers.
