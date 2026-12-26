@@ -1747,7 +1747,7 @@ function openSplit(t,sp,A,B){var x=sp&&splitStays(t,sp);if(x){A=x.a1;B=x.a2}var 
  ok.addEventListener('click',function(){var undo=splitSnap(t);if(sp)splitLay(t,sp,S,day.value,E,pick);else makeSplit(t,A,B,day.value,pick);ui.dirty++;modal.remove();render()});
  modal.append(h('div',{class:'form'},h('h2',{style:'margin:0',text:'Split & swap: '+A.place+' ⇄ '+B.place}),h('div',{class:'f'},h('label',{for:'sp_day',text:'Swap day (halfway unless you change it)'}),day),body,
   h('div',{class:'row'},ok,sp?h('button',{class:'btn danger',type:'button',onclick:function(){if(!confirm('Undo the split? All saints go back to '+A.place+', then '+B.place+'.'))return;undoSplit(t,sp);ui.dirty++;modal.remove();render()}},'Undo split'):null,h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},'Cancel'))));
- document.body.append(modal);backable(modal);draw()}
+ document.body.append(modal);backable(modal);calFields({day:day},['day'],t);draw()}
 // Press and hold inside a split: the swap day drags the swap, the first and last day drag the split's start and end, other days open the split.
 function holdSplit(t,sp,d,x0,y0,done,close){var x=splitStays(t,sp),o=splitOut(t,sp),S=x.a1.start,M=x.a1.end,E=x.a2.end,len=function(a,b){return diff(a,b)+1};
  var go=function(c){c.apply=function(k){var undo=splitSnap(t),sp2=t.splits.filter(function(z){return z.id===sp.id})[0];c.move(k,sp2);ui.dirty++;render();done(function(){undo();ui.dirty++;render()})};dragShift(t,null,d,null,x0,y0,done,c)};
@@ -1767,6 +1767,8 @@ function openAway(t,host){var all=t.saints||[],lo=addDays(host.start,1),hi=addDa
   sw=h('input',{type:'checkbox',id:'aw_swap',style:'width:22px;height:22px;flex:none'}),day=h('input',{type:'date',id:'aw_day'}),dayF=h('div',{class:'f',hidden:true},h('label',{for:'aw_day',text:'Swap day (first day after changing places)'}),day),
   body=h('div',{}),ok=h('button',{class:'btn pri',type:'button'},'Split'),modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Split with any mandir'});
  function place(){return sel.value==='__new'?other.value.trim():sel.value}
+ function whereTag(on){var P=place(),H=trPlace(host.place);if(!P)return null;var col=tourColors({stays:(t.stays||[]).concat([{place:P,start:'9999'}])})[nrm(on?P:host.place)]||'#8a6a48';
+  return h('span',{'data-where':'1',style:'margin-left:auto;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;text-align:right;color:var(--ink,inherit);border:2px solid '+col+';background:color-mix(in srgb,'+col+' 14%,transparent)',text:sw.checked?(on?trPlace(P)+' \u2192 '+H:H+' \u2192 '+trPlace(P)):(on?trPlace(P):H)})}
  function half(){day.value=addDays(from.value,Math.ceil((diff(from.value,to.value)+1)/2))}
  function problem(){var F0=from.value,T=to.value,rest=all.length-pick.length;
   if(!place())return 'Choose the other mandir.';if(nrm(place())===nrm(host.place))return 'Choose a different mandir.';
@@ -1776,7 +1778,7 @@ function openAway(t,host){var all=t.saints||[],lo=addDays(host.start,1),hi=addDa
   var clash=t.stays.filter(function(x){return x.id!==host.id&&x.saints&&x.saints.length&&x.start<=T&&x.end>=F0})[0];
   if(clash)return 'Some saints are already at '+clash.place+' on these dates.';return ''}
  function draw(){other.hidden=sel.value!=='__new';dayF.hidden=!sw.checked;body.replaceChildren();
-  body.append(h('label',{style:'font-weight:700',text:'Who goes to '+(place()||'the other mandir')+(sw.checked?' first':'')}),h('div',{style:'display:flex;flex-direction:column;gap:6px;margin:6px 0'},all.map(function(id){var on=pick.indexOf(id)>-1;return h('button',{class:'chip'+(on?' hl':''),type:'button','data-saint':id,'aria-pressed':on?'true':'false',onclick:function(){var k=pick.indexOf(id);if(k>-1)pick.splice(k,1);else pick.push(id);draw()}},av(id),sName(id),h('span',{class:'ck',text:on?'\u2713':''}))})));
+  body.append(h('label',{style:'font-weight:700',text:'Who goes to '+(place()||'the other mandir')+(sw.checked?' first':'')}),h('div',{style:'display:flex;flex-direction:column;gap:6px;margin:6px 0'},all.map(function(id){var on=pick.indexOf(id)>-1;return h('button',{class:'chip'+(on?' hl':''),type:'button','data-saint':id,'aria-pressed':on?'true':'false',onclick:function(){var k=pick.indexOf(id);if(k>-1)pick.splice(k,1);else pick.push(id);draw()}},av(id),sName(id),h('span',{class:'ck',text:on?'\u2713':''}),whereTag(on))})));
   var bad=problem();ok.disabled=!!bad;if(bad){body.append(h('p',{class:'note',style:'color:#e53935',text:bad}));return}
   var rest=all.filter(function(i){return pick.indexOf(i)<0}),names2=function(l){return l.map(sName).join(', ')};
   (sw.checked?[[from.value,addDays(day.value,-1),rest,pick],[day.value,to.value,pick,rest]]:[[from.value,to.value,rest,pick]]).forEach(function(r){body.append(h('p',{style:'margin:8px 0 2px;font-weight:700',text:fmt(r[0])+' – '+fmt(r[1])+' ('+dg(diff(r[0],r[1])+1)+' days)'}),h('p',{class:'note',style:'margin:0',text:host.place+': '+names2(r[2])}),h('p',{class:'note',style:'margin:0',text:place()+': '+names2(r[3])}))});
@@ -1793,7 +1795,7 @@ function openAway(t,host){var all=t.saints||[],lo=addDays(host.start,1),hi=addDa
  modal.append(h('div',{class:'form'},h('h2',{style:'margin:0',text:'Split '+host.place}),h('div',{class:'f'},h('label',{for:'aw_to',text:'With which mandir'}),sel,other),
   h('div',{class:'two'},h('div',{class:'f'},h('label',{for:'aw_from',text:'From'}),from),h('div',{class:'f'},h('label',{for:'aw_end',text:'To'}),to)),
   h('label',{style:'display:flex;gap:10px;align-items:center;font-weight:700'},sw,'Swap places partway'),dayF,body,h('div',{class:'row'},ok,h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},'Cancel'))));
- document.body.append(modal);backable(modal);draw()}
+ document.body.append(modal);backable(modal);calFields({from:from,to:to,day:day},['from','to','day'],t);draw()}
 // One colour per mandir name in a tour. Chosen colours win; the rest take the first free colour.
 var MCOLS=['#e8903a','#7a5af0','#2f9e8f','#d4546a','#4a8fd0','#a0802f','#6a8f3a','#c0459f','#3949ab','#00838f','#8d5a44','#5f7481','#9c27b0','#2e7d32','#b5651d','#1565c0','#c62828','#ad1457','#6a1b9a','#4527a0','#283593','#0277bd','#006064','#00695c','#33691e','#827717','#ef6c00','#d84315','#4e342e','#37474f','#e91e63','#8e24aa','#5e35b1','#039be5','#00897b','#43a047','#7cb342','#f4511e','#880e4f','#1b5e20'];
 function freeColors(used){var f=MCOLS.filter(function(c){return !used[c]});for(var i=0;!f.length;i++){var c='hsl('+((i*47)%360)+',50%,42%)';if(!used[c])f=[c]}return f}
