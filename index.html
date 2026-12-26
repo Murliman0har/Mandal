@@ -1760,7 +1760,7 @@ function holdSplit(t,sp,d,x0,y0,done,close){var x=splitStays(t,sp),o=splitOut(t,
 // ===== Split with any mandir: for some days of one mandir, part of the saints go to another mandir, with or without a swap, then all are back. =====
 function openAway(t,host){var all=t.saints||[],lo=addDays(host.start,1),hi=addDays(host.end,-1),pick=all.slice(Math.ceil(all.length/2)),seen={},names=[];
  function addN(n){var k=nrm(n||'');if(k&&!seen[k]&&k!==nrm(host.place)&&k!=='india'){seen[k]=1;names.push(n)}}
- [t].concat(state.tours||[]).forEach(function(z){(z.stays||[]).forEach(function(x){addN(x.place)});(z.mandirs||[]).forEach(addN)});
+ (t.stays||[]).forEach(function(x){addN(x.place)});(t.mandirs||[]).forEach(addN);
  var sel=h('select',{id:'aw_to'},[h('option',{value:'',text:'Choose mandir'})].concat(names.map(function(n){return h('option',{value:n,text:trPlace(n)})}),[h('option',{value:'__new',text:'Other (type it)'})])),
   other=h('input',{type:'text',id:'aw_other',placeholder:'Mandir name',autocomplete:'off',hidden:true}),
   from=h('input',{type:'date',id:'aw_from',value:lo,min:lo,max:hi}),to=h('input',{type:'date',id:'aw_end',value:hi,min:lo,max:hi}),
