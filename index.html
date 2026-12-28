@@ -1923,6 +1923,7 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
  // A new mandir starts as the one chosen under "Going to" on the mandir before it.
  function outTo(place){var pv=prevStayOf(t,q);return pv&&state.events.filter(function(x){return x.auto===pv.id+':out'&&x.to&&(!place||nrm(x.to)===nrm(place))})[0]}
  var goOut=isNew?outTo():null;if(goOut)q.place=goOut.to;
+ var goAuto=null;
  var F={},bySel=pre?h('select',{},[['car','🚗 Car'],['flight','✈️ Flight'],['train','🚆 Train']].map(function(o){return h('option',{value:o[0],text:o[1]})})):null;
  var pickS=((q.saints&&q.saints.length)?q.saints:(t.saints||[])).slice();
  function autoOf(ty,sl){return state.events.filter(function(x){return x.auto===q.id+':'+ty+(sl||'')}).sort(function(a,b){return a.date<b.date?-1:1})}
@@ -2070,13 +2071,16 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
   (function(){var d=field('shT','Going to','text',shTd);var sel=h('select',{'aria-label':'Going to'});[['','Choose a mandir']].concat(plOpts,[['__new','+ Other place (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
    var known=shTd&&plOpts.some(function(o){return nrm(o[0])===nrm(shTd)});sel.value=!shTd?'':known?plOpts.filter(function(o){return nrm(o[0])===nrm(shTd)})[0][0]:'__new';
    F.shT.hidden=sel.value!=='__new';F.shT.placeholder='Type the place';d.insertBefore(sel,F.shT);
-   if(isNew){var nextUp=function(){var a=F.start.value||q.start,n=t.stays.filter(function(x){return x.start>a&&sharesSaints(x,q)}).sort(function(x,y){return x.start<y.start?-1:1})[0],o=n&&plOpts.filter(function(p){return nrm(p[0])===nrm(n.place)})[0];sel.value=o?o[0]:'';F.shT.value=o?o[0]:'';F.shT.hidden=true};
-    F.shT.dataset.auto='1';setTimeout(function(){nextUp();F.start.addEventListener('change',function(){if(F.shT.dataset.auto==='1')nextUp()})},0)}
+   if(isNew){var nextUp=function(){var a=F.start.value||q.start,e=F.end.value&&F.end.value>=a?F.end.value:a,all=(t.saints||[]).length,sub=!!pickS.length&&!!all&&pickS.length<all,pl0=(F.place&&F.place.value.trim())||q.place,n=null;
+     if(sub)n=awayTarget(t,{id:q.id,place:pl0,start:a,end:e,saints:pickS.slice()},e);
+     if(!n)n=t.stays.filter(function(x){return x.id!==q.id&&x.start>e&&nrm(x.place)!==nrm(pl0)&&sharesSaints(x,{saints:sub?pickS:null})}).sort(function(x,y){return x.start<y.start?-1:1})[0];
+     var o=n&&plOpts.filter(function(p){return nrm(p[0])===nrm(n.place)})[0];sel.value=o?o[0]:'';F.shT.value=o?o[0]:'';F.shT.hidden=true};
+    F.shT.dataset.auto='1';goAuto=function(){if(F.shT.dataset.auto==='1')nextUp()};setTimeout(function(){nextUp();['start','end'].forEach(function(k){F[k].addEventListener('change',goAuto);F[k].addEventListener('input',goAuto)})},0)}
    sel.addEventListener('change',function(){F.shT.dataset.auto='0';if(sel.value==='__new'){F.shT.hidden=false;F.shT.value='';F.shT.focus()}else{F.shT.hidden=true;F.shT.value=sel.value}});F.shO.addEventListener('change',function(){if(F.shR&&F.shO.value&&(!F.shR.value||F.shR.dataset.auto==='1')){F.shR.value=plusHr(F.shO.value);F.shR.dataset.auto='1'}});return d})(),
   (function(){var d=field('shR','Reach there at','time',shR0||plusHr(shO0||'12:00'));if(!shR0)F.shR.dataset.auto='1';F.shR.addEventListener('input',function(){F.shR.dataset.auto='0'});return d})(),
   (function(){var sb=h('div',{}),tsl=t.saints||[];if(tsl.length<2)return null;
    function overlaps(){var s0=(F.start&&F.start.value)||q.start,e0=(F.end&&F.end.value)||q.end;return t.stays.filter(function(x){return x.id!==q.id&&x.start<=e0&&s0<=x.end&&diff(x.start>s0?x.start:s0,x.end<e0?x.end:e0)>=1})}
-   function draw(){sb.replaceChildren();var ov=overlaps();
+   function draw(){sb.replaceChildren();var ov=overlaps();if(goAuto)goAuto();
     sb.append(h('label',{style:'font-weight:700',text:'Saints at this mandir'}),
      h('div',{class:'row',style:'gap:8px;margin:4px 0'},h('button',{class:'btn sm',type:'button',onclick:function(){pickS=tsl.slice();draw()}},'All'),h('button',{class:'btn sm',type:'button',onclick:function(){pickS=[];draw()}},'None')),
      h('div',{style:'display:flex;flex-direction:column;gap:6px'},tsl.map(function(id){var on=pickS.indexOf(id)>-1,at=ov.filter(function(x){return x.saints&&x.saints.indexOf(id)>-1})[0];
