@@ -1828,7 +1828,9 @@ function quickAdd(t,d,done){var seen={},pl=[],add=function(n){if(n&&!seen[nrm(n)
  var modal=h('div',{class:'modal','aria-label':'Add mandir here'}),row=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px'}),sel=h('select',{'aria-label':'Mandir',style:'width:100%'}),nm=h('input',{type:'text',placeholder:'Type the mandir name',style:'width:100%;margin-top:8px'});nm.hidden=true;
  var paint=function(){[].forEach.call(row.children,function(b){var on=b.getAttribute('data-m')===mode;b.style.background=on?'#e8731a':'';b.style.color=on?'#fff':'';b.style.borderColor=on?'#e8731a':''})};
  [['car','\ud83d\ude97 Car'],['train','\ud83d\ude86 Train'],['flight','\u2708\ufe0f Flight'],['bus','\ud83d\ude8c Bus']].forEach(function(m){row.append(h('button',{type:'button',class:'btn','data-m':m[0],style:'padding:8px 12px;border-radius:999px;font-weight:700',onclick:function(){mode=m[0];paint()},text:m[1]}))});
- [['','Choose a mandir']].concat(pl.map(function(n){return [n,n]}),[['__new','+ New mandir (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
+ var cnt={};(t.stays||[]).forEach(function(x){var k=nrm(x.place);if(!k||x.end<x.start)return;var m=cnt[k]||(cnt[k]={});for(var i=0,n=diff(x.start,x.end)+1;i<n;i++)m[addDays(x.start,i)]=1});
+ var lab=function(n){var c=cnt[nrm(n)]?Object.keys(cnt[nrm(n)]).length:0;return n+' \u00b7 '+(c?dg(c)+(c===1?' day':' days'):'not added yet')};
+ [['','Choose a mandir']].concat(pl.map(function(n){return [n,lab(n)]}),[['__new','+ New mandir (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
  sel.addEventListener('change',function(){nm.hidden=sel.value!=='__new';if(!nm.hidden)nm.focus()});
  var ok=h('button',{class:'btn pri',type:'button',text:'Add mandir',onclick:function(){var place=sel.value==='__new'?nm.value.trim():sel.value;if(!place){(sel.value==='__new'?nm:sel).focus();return}modal.remove();done(place,prev?mode:'car')}});
  modal.append(h('div',{class:'form',style:'width:100%;max-width:440px;padding:16px'},
