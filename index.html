@@ -1182,13 +1182,15 @@ function evCard0(e,isNow,isNext){
    e.photos&&e.photos.length?picsEl(e):null,
    (ui.canEdit&&canEditEv(e)&&!e.virtual)?h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){openForm(e)}},'Edit'),(e.type==='parayan'&&seriesOf(e).length>1)?h('button',{class:'btn sm',type:'button',onclick:function(){openSeries(e.title,e.place)}},'Vakta & part for all sessions'):null):null));
 }
-var mstack=[],skipPop=0;
+var mstack=[],skipPop=0,spare=0;
+// Closing one popup and opening the next in the same moment must reuse the history entry: going back is slow and would swallow the new popup's entry.
+function dropSpare(){if(!spare)return;var n=spare;spare=0;if(history.state&&history.state.mf){skipPop++;history.go(-n)}}
 window.addEventListener('popstate',function(){if(skipPop>0){skipPop--;return}var t=mstack[mstack.length-1];if(t)t.fromBack()});
 function backable(m){var _rm=m.remove.bind(m),done=false;
- try{history.pushState({mf:1},'')}catch(x){return}
- var ent={fromBack:function(){if(done)return;done=true;var i=mstack.indexOf(ent);if(i>-1)mstack.splice(i,1);_rm()}};
+ if(spare)spare--;else try{history.pushState({mf:1},'')}catch(x){return}
+ var ent={fromBack:function(){if(done)return;done=true;var i=mstack.indexOf(ent);if(i>-1)mstack.splice(i,1);_rm();if(ent.after)ent.after()}};
  mstack.push(ent);
- m.remove=function(){if(done)return;done=true;var i=mstack.indexOf(ent);if(i>-1)mstack.splice(i,1);_rm();if(history.state&&history.state.mf){skipPop++;history.back()}}}
+ m.remove=function(){if(done)return;done=true;var i=mstack.indexOf(ent);if(i>-1)mstack.splice(i,1);_rm();spare++;setTimeout(dropSpare,0)}}
 function openPic(id){var o=h('div',{class:'modal',style:'align-items:center',onclick:function(){o.remove()}},pimg(id,{alt:'Picture',style:'max-width:100%;max-height:92vh;border-radius:8px;margin:auto'}));document.body.append(o);backable(o)}
 function picsEl(e){return h('div',{class:'pics'+(e.photos.length===1?' one':'')},e.photos.map(function(p){return pimg(p.id,{alt:'Picture',onclick:function(){openPic(p.id)}})}))}
 function shrink(file){return new Promise(function(res,rej){var img=new Image(),u=URL.createObjectURL(file);img.onload=function(){var r=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej()},'image/jpeg',.85)};img.onerror=function(){URL.revokeObjectURL(u);rej()};img.src=u})}
@@ -1262,6 +1264,7 @@ function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;var meOnly=
  var box=h('div',{class:'form',style:'width:100%;max-width:560px;padding:10px'}),mainBox=box;
  var undoFn=null,held=false,htm=null,hx=0,hy=0;
  var canHold=function(){return !(opts&&opts.onPick)&&!!ct&&ui.canEdit&&!ui.viewAs&&canEditTour(ct)};
+ function openFromCal(stay,pre,d){modal.remove();var n=mstack.length;openStay(ct,stay,pre);if(mstack.length>n)mstack[mstack.length-1].after=function(){openMonth(d,opts)}}
  var unhold=function(){if(htm){clearTimeout(htm);htm=null}};
  function hold(btn,d,moveEv,hasIcon){if(!canHold())return btn;btn.style.userSelect='none';btn.style.webkitUserSelect='none';btn.style.webkitTouchCallout='none';
   btn.addEventListener('pointerdown',function(e){unhold();held=false;hx=e.clientX;hy=e.clientY;htm=setTimeout(function(){htm=null;held=true;sx=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(x){}
@@ -1271,9 +1274,9 @@ function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;var meOnly=
     var under=function(sel,pad){return [].filter.call(btn.parentNode.querySelectorAll(sel),function(n){var r=n.getBoundingClientRect();return hx>=r.left&&hx<=r.right&&hy>=r.top-pad&&hy<=r.bottom+pad})[0]};
     var bar=!under('[data-icon]',6)&&under('[data-bar]',4),low=under('[data-low]',0);if(low&&hy>=low.getBoundingClientRect().top+low.getBoundingClientRect().height/2&&(ct.stays||[]).some(function(x){return nrm(x.place)===nrm(low.getAttribute('data-low'))&&x.start<=d&&d<=x.end})){low.setAttribute('data-bar',low.getAttribute('data-low'));bar=low}
     var stay=bar&&(ct.stays||[]).filter(function(x){return nrm(x.place)===nrm(bar.getAttribute('data-bar'))&&x.start<=d&&d<=x.end})[0];
-    if(stay){bar.style.filter='brightness(1.5)';bar.style.boxShadow='0 0 0 3px #fff, 0 0 12px 4px #ffd54a';setTimeout(function(){held=false;modal.remove();openStay(ct,stay)},300)}
+    if(stay){bar.style.filter='brightness(1.5)';bar.style.boxShadow='0 0 0 3px #fff, 0 0 12px 4px #ffd54a';setTimeout(function(){held=false;openFromCal(stay,null,d)},300)}
     else if(hasIcon){var pair=shiftPair(ct,d,moveEv);if(pair)dragShift(ct,pair,d,moveEv,hx,hy,function(u){undoFn=u;draw()});else alert('This move is not between two mandirs of this tour. Edit the event or the mandir instead.')}
-    else dragNewStay(ct,d,hx,hy,function(s,e0){held=false;modal.remove();openStay(ct,null,s===e0&&s===d?{start:s}:{start:s,end:e0})})},600)});
+    else dragNewStay(ct,d,hx,hy,function(s,e0){held=false;openFromCal(null,s===e0&&s===d?{start:s}:{start:s,end:e0},d)})},600)});
   btn.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-hx)>10||Math.abs(e.clientY-hy)>10)unhold()});
   ['pointerup','pointerleave','pointercancel'].forEach(function(n){btn.addEventListener(n,unhold)});btn.addEventListener('contextmenu',function(e){e.preventDefault()});return btn}
  function draw(){box.innerHTML='';var y=+ym.slice(0,4),m=+ym.slice(5,7),first=ym+'-01',dow=(new Date(first+'T00:00:00').getDay()+6)%7,nd=new Date(y,m,0).getDate();
