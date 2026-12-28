@@ -1795,11 +1795,18 @@ function dragNewStay(t,d0,x0,y0,done){var lo=d0,hi=d0,over=[];
  paint();show();at(x0,y0);requestAnimationFrame(function(){car.style.transform='scale(1)'})}
 // A new mandir added by press and hold: the mandir running on its first day ends the day before. Later mandirs never move.
 function makeRoom(t,q,apply){var st=t.stays.filter(function(x){return x.id!==q.id&&sharesSaints(x,q)}).sort(function(a,b){return a.start<b.start?-1:1});
- var cur=st.filter(function(x){return x.start<q.start&&x.end>=q.start})[0],nx=st.filter(function(x){return x.start>=q.start})[0];
+ var cur=st.filter(function(x){return x.start<q.start&&x.end>=q.start})[0],nx=st.filter(function(x){return x.start>=q.start})[0],cut=!!nx&&q.end>nx.start;
  if(cur&&cur.split)return {err:'These dates are inside a split. Undo the split first.'};
- if(nx&&q.end>=nx.start)return {err:nx.place+' starts on '+fmt(nx.start)+'. Pick a "To date" before it.'};
- if(apply){if(cur){cur.end=addDays(q.start,-1);resyncDays(t,cur)}return {}}
- var lines=[];if(cur){lines.push(cur.place+' will end on '+fmt(addDays(q.start,-1))+'.');if(q.end<cur.end)lines.push((nx?'No mandir from '+fmt(addDays(q.end,1))+' to '+fmt(addDays(nx.start,-1)):'No mandir after '+fmt(q.end))+'.')}
+ if(nx&&q.end>nx.start&&(nx.split||q.end>=nx.end))return {err:nx.split?'These dates are inside a split. Undo the split first.':nx.place+' is completely inside these dates ('+fmt(nx.start)+' \u2013 '+fmt(nx.end)+'). Pick an earlier \"To date\" or delete it first.'};
+ var back=cur&&cur.end>q.end&&!cut?cur:null;
+ if(apply){
+  if(back){var r={id:'s'+Date.now()+'r',place:back.place,start:addDays(q.end,1),end:back.end};['region','color','tz','cardText','noAarti','noKatha'].forEach(function(k){if(back[k]!=null&&back[k]!=='')r[k]=back[k]});t.stays.push(r);
+   state.events.forEach(function(e){if(e.tour===t.id&&e.auto&&e.auto.indexOf(back.id+':')===0&&!/:(shift|rejoin)$/.test(e.auto)&&e.date>q.end)e.auto=r.id+e.auto.slice(back.id.length)})}
+  if(cur){cur.end=addDays(q.start,-1);resyncDays(t,cur)}
+  if(cut){nx.start=addDays(q.end,1);resyncDays(t,nx)}
+  return {}}
+ var lines=[];if(cur){lines.push(cur.place+' will end on '+fmt(addDays(q.start,-1))+'.');if(back)lines.push(back.place+' carries on from '+fmt(addDays(q.end,1))+' to '+fmt(back.end)+'.')}
+ if(cut)lines.push(nx.place+' will start on '+fmt(addDays(q.end,1))+'.');
  return {ask:lines.join('\n')}}
 // ===== Split & swap: two neighbouring mandirs, two groups of saints who change places on the swap day. One linked split owns its four stays and six shifts. =====
 function splitStays(t,sp){var g=function(id){return (t.stays||[]).filter(function(x){return x.id===id})[0]},o={a1:g(sp.a1),b1:g(sp.b1),a2:g(sp.a2),b2:g(sp.b2)};return o.a1&&o.b1&&o.a2&&o.b2?o:null}
@@ -2073,7 +2080,7 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
    F.shT.hidden=sel.value!=='__new';F.shT.placeholder='Type the place';d.insertBefore(sel,F.shT);
    if(isNew){var nextUp=function(){var a=F.start.value||q.start,e=F.end.value&&F.end.value>=a?F.end.value:a,all=(t.saints||[]).length,sub=!!pickS.length&&!!all&&pickS.length<all,pl0=(F.place&&F.place.value.trim())||q.place,n=null;
      if(sub)n=awayTarget(t,{id:q.id,place:pl0,start:a,end:e,saints:pickS.slice()},e);
-     if(!n)n=t.stays.filter(function(x){return x.id!==q.id&&x.start>e&&nrm(x.place)!==nrm(pl0)&&sharesSaints(x,{saints:sub?pickS:null})}).sort(function(x,y){return x.start<y.start?-1:1})[0];
+     if(!n){var d1=addDays(e,1),pool=t.stays.filter(function(x){return x.id!==q.id&&nrm(x.place)!==nrm(pl0)&&sharesSaints(x,{saints:sub?pickS:null})}).sort(function(x,y){return x.start<y.start?-1:1});n=pool.filter(function(x){return x.start<=d1&&d1<=x.end})[0]||pool.filter(function(x){return x.start>e})[0]}
      var o=n&&plOpts.filter(function(p){return nrm(p[0])===nrm(n.place)})[0];sel.value=o?o[0]:'';F.shT.value=o?o[0]:'';F.shT.hidden=true};
     F.shT.dataset.auto='1';goAuto=function(){if(F.shT.dataset.auto==='1')nextUp()};setTimeout(function(){nextUp();['start','end'].forEach(function(k){F[k].addEventListener('change',goAuto);F[k].addEventListener('input',goAuto)})},0)}
    sel.addEventListener('change',function(){F.shT.dataset.auto='0';if(sel.value==='__new'){F.shT.hidden=false;F.shT.value='';F.shT.focus()}else{F.shT.hidden=true;F.shT.value=sel.value}});F.shO.addEventListener('change',function(){if(F.shR&&F.shO.value&&(!F.shR.value||F.shR.dataset.auto==='1')){F.shR.value=plusHr(F.shO.value);F.shR.dataset.auto='1'}});return d})(),
