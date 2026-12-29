@@ -1823,13 +1823,15 @@ function closeGap(t,ev,done){var st=(t.stays||[]).slice().sort(function(x,y){ret
  done(function(){var o=JSON.parse(z.t);Object.keys(t).forEach(function(q){delete t[q]});Object.keys(o).forEach(function(q){t[q]=o[q]});state.events=JSON.parse(z.e);syncStays();ui.dirty++;render()})}
 
 // Hold an empty day: a small popup asks how you travel there and which mandir, then the mandir is added straight away.
+// "Perth \u00b7 8 days": the total days a mandir already has in this tour, for the mandir dropdowns.
+function mandirLab(t){var cnt={};(t.stays||[]).forEach(function(x){var k=nrm(x.place);if(!k||x.end<x.start)return;var m=cnt[k]||(cnt[k]={});for(var i=0,n=diff(x.start,x.end)+1;i<n;i++)m[addDays(x.start,i)]=1});
+ return function(n){var c=cnt[nrm(n)]?Object.keys(cnt[nrm(n)]).length:0;return n+' \u00b7 '+(c?dg(c)+(c===1?' day':' days'):'not added yet')}}
 function quickAdd(t,d,done){var seen={},pl=[],add=function(n){if(n&&!seen[nrm(n)]){seen[nrm(n)]=1;pl.push(n)}};(t.mandirs||[]).forEach(add);(t.stays||[]).forEach(function(x){add(x.place)});
  var mains=(t.stays||[]).filter(function(x){return !(x.saints&&x.saints.length)&&!x.split}).sort(function(a,b){return a.start<b.start?-1:1}),prev=mains.filter(function(x){return x.start<d}).pop(),mode='car';
  var modal=h('div',{class:'modal','aria-label':'Add mandir here'}),row=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px'}),sel=h('select',{'aria-label':'Mandir',style:'width:100%'}),nm=h('input',{type:'text',placeholder:'Type the mandir name',style:'width:100%;margin-top:8px'});nm.hidden=true;
  var paint=function(){[].forEach.call(row.children,function(b){var on=b.getAttribute('data-m')===mode;b.style.background=on?'#e8731a':'';b.style.color=on?'#fff':'';b.style.borderColor=on?'#e8731a':''})};
  [['car','\ud83d\ude97 Car'],['train','\ud83d\ude86 Train'],['flight','\u2708\ufe0f Flight'],['bus','\ud83d\ude8c Bus']].forEach(function(m){row.append(h('button',{type:'button',class:'btn','data-m':m[0],style:'padding:8px 12px;border-radius:999px;font-weight:700',onclick:function(){mode=m[0];paint()},text:m[1]}))});
- var cnt={};(t.stays||[]).forEach(function(x){var k=nrm(x.place);if(!k||x.end<x.start)return;var m=cnt[k]||(cnt[k]={});for(var i=0,n=diff(x.start,x.end)+1;i<n;i++)m[addDays(x.start,i)]=1});
- var lab=function(n){var c=cnt[nrm(n)]?Object.keys(cnt[nrm(n)]).length:0;return n+' \u00b7 '+(c?dg(c)+(c===1?' day':' days'):'not added yet')};
+ var lab=mandirLab(t);
  [['','Choose a mandir']].concat(pl.map(function(n){return [n,lab(n)]}),[['__new','+ New mandir (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
  sel.addEventListener('change',function(){nm.hidden=sel.value!=='__new';if(!nm.hidden)nm.focus()});
  var ok=h('button',{class:'btn pri',type:'button',text:'Add mandir',onclick:function(){var place=sel.value==='__new'?nm.value.trim():sel.value;if(!place){(sel.value==='__new'?nm:sel).focus();return}modal.remove();done(place,prev?mode:'car')}});
@@ -1982,7 +1984,7 @@ function tourColors(t){var map={},used={},ss=((t&&t.stays)||[]).filter(function(
 function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function(z){return z.id===s.split})[0];if(sp0&&splitStays(t,sp0)){openSplit(t,sp0);return}}
  var shO0='',shR0='';try{var n0=s&&s.start&&nextStayOf(t,s),h0=n0&&state.events.filter(function(x){return x.auto===n0.id+':shift'})[0];shO0=h0&&h0.start||'';shR0=h0&&h0.end||''}catch(x){}var shT0='',shTd='';try{var oe0=s&&s.id&&state.events.filter(function(x){return x.auto===s.id+':out'})[0];if(oe0){shO0=oe0.start||'';shR0=oe0.end||'';shT0=oe0.to||''}}catch(x){}try{var n1=s&&s.start&&nextStayOf(t,s);shTd=shT0||(n1?n1.place:'')}catch(x){}
  var isNew=!s,last=t.stays.reduce(function(m,x){return x.end>m?x.end:m},'');
- var q=s?JSON.parse(JSON.stringify(s)):{id:'s'+Date.now(),place:'',region:'',start:last?addDays(last,1):t.start,end:last?addDays(last,1):t.start};
+ var q=s?JSON.parse(JSON.stringify(s)):{id:'s'+Date.now(),place:'',region:'',start:last||t.start,end:addDays(last||t.start,7)};
  if(!s&&pre){q.start=q.end=pre.start;if(pre.end&&pre.end>pre.start)q.end=pre.end;else t.stays.forEach(function(x){if(x.start<=pre.start&&x.end>q.end)q.end=x.end})}
  var newShift=!s&&t.stays.some(function(x){return x.start<q.start});
  // A new mandir starts as the one chosen under "Going to" on the mandir before it.
@@ -2049,6 +2051,7 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
  t.stays.forEach(function(x){var k=nrm(x.place);if(x.place&&x.place!=='India'&&!seenP[k]){seenP[k]=x;plOpts.push([x.place,x.place])}});
 (t.mandirs||[]).forEach(function(n){var k=nrm(n);if(!seenP[k]){seenP[k]={place:n};plOpts.push([n,n])}});
  if(goOut&&!seenP[nrm(q.place)]){seenP[nrm(q.place)]={place:q.place};plOpts.push([q.place,q.place])}
+ var labP=mandirLab(t);plOpts.forEach(function(o){o[1]=labP(o[0])});
  var placeF=field('place','Mandir / place','text',q.place),placeSel=null;
  if(plOpts.length){
   placeSel=(function(opts,val){var e=h('select',{});opts.forEach(function(o){var op=h('option',{value:o[0],text:o[1]});if(o[0]===val)op.selected=true;e.append(op)});return e})([['','Choose a mandir']].concat(plOpts,[['__new','+ New mandir (type the name)']]),(q.place&&seenP[nrm(q.place)])?seenP[nrm(q.place)].place:(q.place?'__new':''));
@@ -2128,7 +2131,11 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
    return h('button',{class:'btn',type:'button',onclick:function(){modal.remove();openAway(t,s)}},'Split with any mandir (choose dates)')})(),
   placeF,colBox,field('region','Region (optional)','text',q.region),field('cardText','Text on the top card (optional)','text',q.cardText),
   h('div',{class:'f'},h('label',{text:'Time zone'}),tzSelS,h('p',{class:'note',style:'margin:2px 0 0',text:'Times for this stay are in this zone. Other saints see them in their own phone time.'})),
-  field('start','From date','date',q.start),
+  (function(){var d=field('start','From date','date',q.start);
+   // Add mandir: the To date stays one week after From until it is chosen by hand.
+   if(isNew&&!pre){var own=false,mine=false;var follow=function(){if(own||!F.start.value||!F.end)return;var v=addDays(F.start.value,7);if(F.end.value===v)return;F.end.value=v;mine=true;F.end.dispatchEvent(new Event('change',{bubbles:true}));mine=false};
+    F.start.addEventListener('change',follow);setTimeout(function(){if(F.end)['input','change'].forEach(function(n){F.end.addEventListener(n,function(){if(!mine)own=true})})},0)}
+   return d})(),
   bySel?h('div',{class:'f'},h('label',{text:'Travel there by'}),bySel):null,
   field('shL','Leave previous mandir at','time',(shEv()||goOut||{}).start||'12:00'),
   (function(){var d=field('shA','Reach this mandir at','time',(shEv()||goOut||{}).end||plusHr((shEv()||goOut||{}).start||'12:00'));if(!(shEv()||goOut||{}).end)F.shA.dataset.auto='1';if(!shEv()){F.shL.dataset.def='1';F.shL.addEventListener('input',function(){F.shL.dataset.def=''});F.shL.addEventListener('change',function(){F.shL.dataset.def=''})}F.shA.addEventListener('input',function(){F.shA.dataset.auto='0'});F.shL.addEventListener('change',function(){if(F.shL.value&&(!F.shA.value||F.shA.dataset.auto==='1')){F.shA.value=plusHr(F.shL.value);F.shA.dataset.auto='1'}});return d})(),
