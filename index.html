@@ -270,6 +270,7 @@ html body .ev.t-lunch .body .fxl,html body .ev.t-lunch .ksticker{display:none!im
 /* Performance: only the live card animates. */
 .ev:not(.now) *,.ev:not(.now) *::before,.ev:not(.now) *::after,.ev:not(.now)::before,.ev:not(.now)::after{animation:none!important}
 @keyframes todayGlow{0%,100%{box-shadow:0 0 5px 1px rgba(232,146,58,.5)}50%{box-shadow:0 0 14px 5px rgba(232,146,58,.9)}}.todayc{animation:todayGlow 2.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.todayc{animation:none;box-shadow:0 0 10px 3px rgba(232,146,58,.7)}}
+.ev.done{opacity:.6}.nowline{margin:6px 0 10px}.nowline .nlr{display:flex;align-items:center;gap:6px}.nowline i{width:10px;height:10px;border-radius:50%;background:#e8731a;flex:none}.nowline s{flex:1;height:2px;background:#e8731a;text-decoration:none}.nowline .nlc{font-size:12px;font-weight:700;color:#fff;background:#e8731a;border-radius:999px;padding:2px 10px;white-space:nowrap}.nowline .nxt{margin:4px 0 0 16px;font-size:12px;opacity:.8}
 </style></head><body>
 <title>કાર્યક્રમ</title><meta name="claude:viewport-fit-sides" content="cover"><style id="css">
 /* Layout: one narrow column, day-at-a-time program with a colour-block time rail on each event. */
@@ -1191,6 +1192,14 @@ function nowPct(e){var nm=viewNow(ui.date||e.date).min,q1=dt(e),st=toMin(q1.star
 var STK={pothiyatra:'aarti-sticker.webp',katha:'katha-sticker.webp',vastu:'vastu-sticker.webp',padramani:'padramani-sticker.webp',pravachan:'pravachan-sticker.webp'},SHK={vastu:'vastu-tile.webp',lunch:'vastu-tile.webp',outing:'outing-tile.webp',car:'shift-bg.webp',sabha:'utsav-tile.webp',rasotsav:'ras-tile.webp',katha:'katha-bg.webp',padramani:'padramani-tile.webp',pravachan:'pravachan-tile.webp',flight:'flight-tile.webp',parayan:'parayan-tile.webp',pothiyatra:'aarti-bg.webp',other:'place-bg.webp'},THM={sabha:'utsav-bg.webp',rasotsav:'utsav-bg.webp',katha:'utsav-bg.webp',parayan:'hero-bg.webp',pravachan:'hero-bg.webp',pothiyatra:'hero-bg.webp',car:'hero-bg.webp',flight:'hero-bg.webp',padramani:'theme-marigold.webp',vastu:'theme-marigold.webp',lunch:'theme-marigold.webp',outing:'theme-marigold.webp',other:'theme-marigold.webp'};
 function showTitle(e){var t=evTitle(e).trim();if(!t)return false;var n=function(x){return String(x).toLowerCase().replace(/[^a-z0-9઀-૿]/g,'')},k=n(t);
  return k!==n(evTypeLabel(e))&&k!==n(typeLabel(e.type))&&k!==n(TYPES[e.type]||'')&&k!==n(e.type)&&k!==n(TG[e.type]||'')}
+
+// The "now" line: the clock and a countdown to the next program, in the same clock as the ON badge.
+function nowLine(e){var el=h('div',{class:'nowline',role:'status','data-nx':e?String(toMin(dt(e).start)):'','data-nl':e?evTypeLabel(e):''},h('div',{class:'nlr'},h('i'),h('s'),h('span',{class:'nlc'})),h('p',{class:'nxt'}));nowLineFill(el);return el}
+function nowLineFill(el){var vn=viewNow(ui.date),pad=function(n){return (n<10?'0':'')+n},hh=Math.floor(vn.min/60)%24,mm=Math.floor(vn.min%60),c=el.querySelector('.nlc'),p=el.querySelector('.nxt');
+ c.textContent=T('Now')+' \u00b7 '+fmtTime(pad(hh)+':'+pad(mm));
+ if(el.dataset.nx===''){p.textContent=T('No more programs today');return}
+ var sec=Math.max(0,Math.round((+el.dataset.nx-vn.min)*60)),h2=Math.floor(sec/3600),m2=Math.floor(sec%3600/60),s2=sec%60;
+ p.textContent=T('Next')+': '+el.dataset.nl+' \u00b7 '+T('in')+' '+(h2?dg(h2)+'h '+dg(m2)+'m':m2?dg(m2)+'m '+dg(s2)+'s':dg(s2)+'s')}
 function evCard0(e,isNow,isNext){
  var tl=timeLabel(e),kv=[];
  function add(k,v){if(v)kv.push(h('dt',{text:T(k)}),h('dd',{text:v}))}
@@ -1557,11 +1566,12 @@ function dayView(){
   evs=evs.filter(function(e){if(!isDaily(e)||e.virtual)return true;var m=toMin(dt(e).start);if(m==null)return true;if(tag(e,A))return m<leave;if(tag(e,B))return m>=arr;return true});
   if(!evs.some(function(e){return isDaily(e)&&tag(e,B)})){var add=state.events.filter(function(e){return isDaily(e)&&tag(e,B)&&e.date===B.start&&toMin(e.start)!=null&&toMin(e.start)>=arr});
    add.forEach(function(e){evs.push(Object.assign({},e,{id:'v'+d+e.id,date:d,place:B.place,virtual:true,endDate:''}))});evs.sort(function(a,b){return sortKey(a)-sortKey(b)})}})();
- var vz=ui.timeMode==='program'?(tzOfStay(stayFor(d))||stayTzOn(d)):viewTz(),now=null;try{now=fromUtc(Date.now(),vz)}catch(x){}var nm=now?toMin(now.time):new Date().getHours()*60+new Date().getMinutes(),vday=now?now.date:today(),isToday=d===vday,nowIds={},nextId=null;
- var isYest=d===addDays(vday,-1);if(isToday){evs.forEach(function(e){if(carry[e.id]){nowIds[e.id]=1;return}var q2=dt(e),s=toMin(q2.start);if(s==null)return;var en=q2.end?toMin(q2.end):s+90;if(en<=s)en+=1440;if(s<=nm&&nm<en)nowIds[e.id]=1;else if(s>nm&&!nextId)nextId=e.id});}else if(isYest){evs.forEach(function(e){var q2=dt(e),s=toMin(q2.start),en=q2.end?toMin(q2.end):null;if(s==null||en==null||e.endDate)return;if(en<=s&&nm<en)nowIds[e.id]=1});}
+ var vz=ui.timeMode==='program'?(tzOfStay(stayFor(d))||stayTzOn(d)):viewTz(),now=null;try{now=fromUtc(Date.now(),vz)}catch(x){}var nm=now?toMin(now.time):new Date().getHours()*60+new Date().getMinutes(),vday=now?now.date:today(),isToday=d===vday,nowIds={},doneIds={},nextId=null;
+ var isYest=d===addDays(vday,-1);if(isToday){evs.forEach(function(e){if(carry[e.id]){nowIds[e.id]=1;return}var q2=dt(e),s=toMin(q2.start);if(s==null)return;var en=q2.end?toMin(q2.end):s+90;if(en<=s)en+=1440;if(s<=nm&&nm<en)nowIds[e.id]=1;else if(s>nm&&!nextId)nextId=e.id;else if(s<=nm&&en<=nm)doneIds[e.id]=1});}else if(isYest){evs.forEach(function(e){var q2=dt(e),s=toMin(q2.start),en=q2.end?toMin(q2.end):null;if(s==null||en==null||e.endDate)return;if(en<=s&&nm<en)nowIds[e.id]=1});}
  if(!evs.length&&!adays.length)root.append(h('div',{class:'empty',text:ui.canEdit?T('Nothing planned for this day. Use Add event below.'):T('Nothing planned for this day yet.')}));
  var nn0=Object.keys(nowIds).length;if(nn0>1)root.append(h('div',{class:'row'},h('span',{class:'pill now',text:(lang==='gu'?dg(nn0)+' કાર્યક્રમ ચાલુ છે':nn0+' happening now')})));
- evs.forEach(function(e){root.append(evCard(e,!!nowIds[e.id],e.id===nextId))});
+ var lineDone=false;evs.forEach(function(e){if(isToday&&!lineDone&&nextId&&e.id===nextId){root.append(nowLine(e));lineDone=true}var c=evCard(e,!!nowIds[e.id],e.id===nextId);if(doneIds[e.id])c.classList.add('done');root.append(c)});
+ if(isToday&&!lineDone&&evs.some(function(e){return toMin(dt(e).start)!=null}))root.append(nowLine(null));
  root.append(dayNote(d));
  return root}
 var _dayView=dayView;dayView=function(){VC=convActive();try{return _dayView.apply(this,arguments)}finally{VC=false}};
@@ -3711,6 +3721,6 @@ var _liveTick=function(){if(!(ui.authed&&ui.view==='day'&&!document.querySelecto
   var live=a<=m&&m<z;if(live!==el.classList.contains('now')){need=true;return}if(!live)return;var p=nowPct(e),f=el.querySelector('.rail .fill');if(f)f.style.width=p+'%';var pl=el.querySelector('.fplane'),fd=el.querySelector('.fdone');if(pl)pl.style.left=p+'%';if(fd)fd.style.width=p+'%'});
  if(need)render()};
 var _lt0=_liveTick;_liveTick=function(){VC=convActive();try{_lt0()}finally{VC=false}};
-setInterval(_liveTick,5000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')_liveTick()});
+setInterval(_liveTick,5000);setInterval(function(){var el=document.querySelector('.nowline');if(el)nowLineFill(el)},1000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')_liveTick()});
 })();
 </script></body></html>
