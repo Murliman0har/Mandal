@@ -1186,7 +1186,8 @@ function fxEls(t){var f=FX[t],o=[],i;
  for(i=1;i<=f[1];i++)o.push(h('i',{class:'fx fx-'+t+' f'+i,'aria-hidden':'true',text:f[0]}));return o}
 function flightLine(e,isNow,ic){var p=isNow?+nowPct(e):0;if(!e.from&&!e.to)return null;
  return h('div',{class:'fline'},h('span',{class:'fp',text:trPlace(e.from)||'—'}),h('div',{class:'ftrack'},h('i',{class:'fdone',style:'width:'+p+'%'}),h('span',{class:'fplane'+(isNow?' on':''),style:'left:'+p+'%',text:ic||'✈️'})),h('span',{class:'fp',text:trPlace(e.to)||'—'}))}
-function nowPct(e){var n=new Date(),nm=n.getHours()*60+n.getMinutes()+n.getSeconds()/60,q1=dt(e),st=toMin(q1.start),en=q1.end?toMin(q1.end):st+90;if(st!=null&&en<=st){en+=1440;if(nm<st)nm+=1440}if(st==null||en<=st)return 0;return Math.max(0,Math.min(100,(nm-st)/(en-st)*100)).toFixed(1)}
+function viewNow(d){var sec=new Date().getSeconds()/60,vz='',nw=null;try{vz=ui.timeMode==='program'?(tzOfStay(stayFor(d))||stayTzOn(d)):viewTz();if(vz)nw=fromUtc(Date.now(),vz)}catch(x){}if(nw)return {date:nw.date,min:toMin(nw.time)+sec};var n=new Date();return {date:today(),min:n.getHours()*60+n.getMinutes()+sec}}
+function nowPct(e){var nm=viewNow(ui.date||e.date).min,q1=dt(e),st=toMin(q1.start),en=q1.end?toMin(q1.end):st+90;if(st!=null&&en<=st){en+=1440;if(nm<st)nm+=1440}if(st==null||en<=st)return 0;return Math.max(0,Math.min(100,(nm-st)/(en-st)*100)).toFixed(1)}
 var STK={pothiyatra:'aarti-sticker.webp',katha:'katha-sticker.webp',vastu:'vastu-sticker.webp',padramani:'padramani-sticker.webp',pravachan:'pravachan-sticker.webp'},SHK={vastu:'vastu-tile.webp',lunch:'vastu-tile.webp',outing:'outing-tile.webp',car:'shift-bg.webp',sabha:'utsav-tile.webp',rasotsav:'ras-tile.webp',katha:'katha-bg.webp',padramani:'padramani-tile.webp',pravachan:'pravachan-tile.webp',flight:'flight-tile.webp',parayan:'parayan-tile.webp',pothiyatra:'aarti-bg.webp',other:'place-bg.webp'},THM={sabha:'utsav-bg.webp',rasotsav:'utsav-bg.webp',katha:'utsav-bg.webp',parayan:'hero-bg.webp',pravachan:'hero-bg.webp',pothiyatra:'hero-bg.webp',car:'hero-bg.webp',flight:'hero-bg.webp',padramani:'theme-marigold.webp',vastu:'theme-marigold.webp',lunch:'theme-marigold.webp',outing:'theme-marigold.webp',other:'theme-marigold.webp'};
 function showTitle(e){var t=evTitle(e).trim();if(!t)return false;var n=function(x){return String(x).toLowerCase().replace(/[^a-z0-9઀-૿]/g,'')},k=n(t);
  return k!==n(evTypeLabel(e))&&k!==n(typeLabel(e.type))&&k!==n(TYPES[e.type]||'')&&k!==n(e.type)&&k!==n(TG[e.type]||'')}
@@ -3702,13 +3703,14 @@ function showEventSaints(id){
  document.addEventListener('scroll',cancel,true);
  document.addEventListener('contextmenu',function(ev){var id=target(ev);if(!id)return;ev.preventDefault();cancel();if(Date.now()-last>900){last=Date.now();showEventSaints(id)}});
 })();
-var _liveTick=function(){if(!(ui.authed&&ui.view==='day'&&!document.querySelector('.modal')))return;var t=today();if(ui.date!==t&&ui.date!==addDays(t,-1))return;
+var _liveTick=function(){if(!(ui.authed&&ui.view==='day'&&!document.querySelector('.modal')))return;var vn=viewNow(ui.date),t=vn.date;if(ui.date!==t&&ui.date!==addDays(t,-1))return;
  // Light update: move the live lines in place; redraw the page only when an event starts or ends.
- var nm=new Date().getHours()*60+new Date().getMinutes(),cards=document.querySelectorAll('.ev[data-eid]'),need=false;
+ var nm=Math.floor(vn.min),cards=document.querySelectorAll('.ev[data-eid]'),need=false;
  cards.forEach(function(el){var e=(state.events||[]).find(function(q){return q.id===el.dataset.eid});if(!e)return;var q=dt(e),a=toMin(q.start);if(a==null)return;var z=q.end?toMin(q.end):a+90,ov=z<=a;if(ov)z+=1440;
   var m=nm;if(ui.date!==e.date&&ui.date===t)m+=1440;if(ui.date!==t){if(!ov)return;m=nm+1440}
   var live=a<=m&&m<z;if(live!==el.classList.contains('now')){need=true;return}if(!live)return;var p=nowPct(e),f=el.querySelector('.rail .fill');if(f)f.style.width=p+'%';var pl=el.querySelector('.fplane'),fd=el.querySelector('.fdone');if(pl)pl.style.left=p+'%';if(fd)fd.style.width=p+'%'});
  if(need)render()};
+var _lt0=_liveTick;_liveTick=function(){VC=convActive();try{_lt0()}finally{VC=false}};
 setInterval(_liveTick,5000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')_liveTick()});
 })();
 </script></body></html>
