@@ -1016,8 +1016,8 @@ function openCashier(t){var ro=!(ui.canEdit&&canEditTour(t)),modal=h('div',{clas
 function cashAsk(p){return p.type==='car'?'Leaving '+p.mandir+'. Add Dhoti seva?':(p.type==='parayan'?'Parayan completed':p.label+' finished')+(p.mandir?' at '+p.mandir:'')+' · '+cashDate(p.date)}
 function cashEnd(e,date){var s=e.start||'',en=e.end||'',d=date,time=en;
  if(!time){if(s){var m=toMin(s)+90;if(m>=1440){m-=1440;d=addDays(d,1)}time=('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}else time=e.type==='car'?'12:00':'21:00'}
- else if(s&&toMin(en)<=toMin(s))d=addDays(d,1);
- var tz=evTz(e),dv=devTz();if(tz&&dv&&tz!==dv){try{var c=fromUtc(toUtc(d,time,tz),dv);d=c.date;time=c.time}catch(x){}}
+ else if(s)d=endDay(d,s,en,evTz(e),evTzEnd(e));
+ var tz=e.end?evTzEnd(e):evTz(e),dv=devTz();if(tz&&dv&&tz!==dv){try{var c=fromUtc(toUtc(d,time,tz),dv);d=c.date;time=c.time}catch(x){}}
  var q=parse(d),mm=toMin(time);return new Date(q.getFullYear(),q.getMonth(),q.getDate(),Math.floor(mm/60),mm%60).getTime()}
 function cashDue(){var now=Date.now(),td=today(),from=addDays(td,-14);if(from<CASH_FROM)from=CASH_FROM;var cand=[];
  state.events.forEach(function(e){if(!(e.type in CASH_SEVA))return;if(e.type==='lunch'&&e.endDate&&e.endDate!==e.date){for(var d=e.date>from?e.date:from;d<=e.endDate&&d<=td;d=addDays(d,1))cand.push([e,d])}else cand.push([e,e.endDate||e.date])});
@@ -1093,11 +1093,16 @@ function guessTz(place,region){var r=(String(place||'')+' '+String(region||'')).
  if(/\buk\b|wales|england|london|bradford|harrow|wilsden|stanmore|woolwich|oldham|bolton|cardiff|\bisso\b/.test(r))return 'Europe/London';
  if(/sweden|mariestad|j.nk.ping|stockholm/.test(r))return 'Europe/Stockholm';
  if(/gambia|banjul/.test(r))return 'Africa/Banjul';if(/senegal|dakar/.test(r))return 'Africa/Dakar';
- if(/\buae\b|dubai/.test(r))return 'Asia/Dubai';if(/india/.test(r))return 'Asia/Kolkata';
+ if(/\buae\b|dubai/.test(r))return 'Asia/Dubai';if(/india|mumbai|bombay|ahmedabad|delhi|\bbhuj\b/.test(r))return 'Asia/Kolkata';
  return ''}
 function tzOfStay(st){return st?(st.tz||guessTz(st.place,st.region)):''}
 function stayTzOn(d,tid){var ts=visT(),o=tid&&ts.find(function(t){return t.id===tid}),m=o?stayIn([o],d):null;if(!m)m=stayIn(ts,d);return tzOfStay(m)}
-function evTz(e){return e.tz||stayTzOn(e.date,ownerTour(e))}
+// A flight leaves in one zone and lands in another: Auto takes each from its place name, else from the stay that day.
+function evTz(e){return e.tz||(byFlight(e)&&guessTz(e.from))||stayTzOn(e.date,ownerTour(e))}
+function evTzEnd(e){return byFlight(e)?(e.tzEnd||guessTz(e.to)||stayTzOn(e.date,ownerTour(e))):evTz(e)}
+// The day the end time falls on, in its own zone: the first one that is after the start.
+function endDay(d,start,end,tz,tz2){if(!start)return d;if(tz===tz2||!tz||!tz2)return toMin(end)>toMin(start)?d:addDays(d,1);
+ var a=toUtc(d,start,tz),x=addDays(d,-1);while(toUtc(x,end,tz2)<=a)x=addDays(x,1);return x}
 function tzOff(tz,ms){var p={};new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ms)).forEach(function(x){p[x.type]=x.value});return (Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)-ms)/60000}
 function toUtc(date,time,tz){var a=date.split('-').map(Number),b=time.split(':').map(Number),g=Date.UTC(a[0],a[1]-1,a[2],b[0],b[1]),u=g-tzOff(tz,g)*60000;u=g-tzOff(tz,u)*60000;return u}
 function fromUtc(ms,tz){var o=tzOff(tz,ms),d=new Date(ms+o*60000),pd=function(n){return (n<10?'0':'')+n};return {date:d.getUTCFullYear()+'-'+pd(d.getUTCMonth()+1)+'-'+pd(d.getUTCDate()),time:pd(d.getUTCHours())+':'+pd(d.getUTCMinutes())}}
@@ -1113,10 +1118,10 @@ function conv(e){
  var multi=!!(e.endDate&&e.endDate!==e.date),ref=e.date;
  if(multi&&e.type!=='lunch'&&e.type!=='rest')return null;
  if(multi){ref=ui.date||e.date;if(ref<e.date)ref=e.date;if(ref>e.endDate)ref=e.endDate}
- var te=evTz(e),tv=viewTz();if(!te||!tv||te===tv)return null;
- var key=[e.id,ref,e.start,e.end,te,tv].join('|');if(key in CV)return CV[key];
+ var te=evTz(e),te2=evTzEnd(e)||te,tv=viewTz();if(!te||!tv||(te===tv&&te2===tv))return null;
+ var key=[e.id,ref,e.start,e.end,te,te2,tv].join('|');if(key in CV)return CV[key];
  var r=null;try{var a=fromUtc(toUtc(ref,e.start,te),tv),en='';
-  if(e.end){var d2=toMin(e.end)>toMin(e.start)?ref:addDays(ref,1);en=fromUtc(toUtc(d2,e.end,te),tv).time}
+  if(e.end){en=fromUtc(toUtc(endDay(ref,e.start,e.end,te,te2),e.end,te2),tv).time}
   r={date:multi?ref:a.date,start:a.time,end:en}}catch(x){r=null}
  CV[key]=r;return r}
 function dt(e){var c=VC?conv(e):null;return c||{start:e.start,end:e.end}}
@@ -2555,6 +2560,7 @@ function openForm(ev){
   var ns='width:60px;flex:none;text-align:center';F.pS=h('input',{type:'text',inputmode:'numeric',placeholder:'from',value:pp.s,style:ns});F.pE=h('input',{type:'text',inputmode:'numeric',placeholder:'to',value:pp.e,style:ns});F.pA=h('input',{type:'text',placeholder:'Part name',value:pp.a,style:'flex:1;min-width:0'});
   return h('div',{class:'f'},h('label',{text:T('Part of the Shastra')}),h('div',{class:'row',style:'gap:6px;align-items:center;flex-wrap:nowrap'},F.pS,h('span',{text:'\u2013'}),F.pE,F.pA))})();
  var tzSelE=tzSelect(e.tz||'','Auto (place of the stay'+(stayTzOn(e.date||ui.date)?': '+tzShort(stayTzOn(e.date||ui.date)):'')+')');
+ var tzSelA=tzSelect(e.tzEnd||'','Auto (from the arrival place)');
  function tourFor(dt){var m=null,bl=1e9;tours.forEach(function(t){if(t.start<=dt&&dt<=t.end){var l=diff(t.start,t.end);if(l<bl){bl=l;m=t}}});return m?m.id:''}
  var initTour=isNew&&curTour()?curTour().id:(e.tour&&tours.some(function(t){return t.id===e.tour})?e.tour:tourFor(e.date));
  var tourSel=sel([['',lang==='gu'?'કોઈ યાત્રા નહીં':'No tour']].concat(tours.filter(function(t){return tourStatus(t)!=='finished'||(!isNew&&t.id===initTour)}).map(function(t){return[t.id,tn(t)]})),initTour);
@@ -2614,6 +2620,7 @@ function openForm(ev){
   h('div',{class:'two'},field('date',T('Date'),inp('date','date',e.date)),field('endDate',T('Last day (multi-day only)'),inp('endDate','date',e.endDate))),
   h('div',{class:'two'},field('start',T('Start time'),inp('start','time',e.start)),field('end',T('End time'),inp('end','time',e.end))),
   h('div',{class:'f'},h('label',{text:'Time zone of these times'}),tzSelE,h('p',{class:'note',style:'margin:2px 0 0',text:'Leave on Auto to use the place where the saints are that day. Change it only on a travel day.'})),
+  h('div',{class:'f'},h('label',{text:'Arrival time zone'}),tzSelA,h('p',{class:'note',style:'margin:2px 0 0',text:'End time is the local time where the flight lands.'})),
   field('place',T('Location'),inp('place','text',e.place)),
   grp('prv',[field('dur','Length of Pravachan',sel([['5','5 minutes'],['10','10 minutes'],['15','15 minutes']],String(durOf(e))))]),
   grp('pk',[field('pkind','Parayan type',pkindSel)]),
@@ -2631,8 +2638,13 @@ function openForm(ev){
   pics,
   h('div',{class:'row',style:'justify-content:space-between'},
    h('div',{class:'row'},h('button',{class:'btn pri',type:'submit'},T('Done')),h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},T('Cancel')))));
- function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.uts.hidden=t!=='sabha';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight';if(F.by&&F.flight2)wrap(F.flight2).hidden=!(t==='car'&&F.by.value==='flight');if(F.by&&F.train2)wrap(F.train2).hidden=!(t==='car'&&F.by.value==='train')}
+ function sync(){var t=typeSel.value;groups.oth.hidden=t!=='other';groups.uts.hidden=t!=='sabha';groups.parayan.hidden=t!=='parayan';groups.yajman.hidden=YAJ.indexOf(t)<0;groups.shift.hidden=t!=='car';groups.ride.hidden=DRV.indexOf(t)<0||t==='pravachan';groups.flight.hidden=t!=='flight';if(F.by&&F.flight2)wrap(F.flight2).hidden=!(t==='car'&&F.by.value==='flight');if(F.by&&F.train2)wrap(F.train2).hidden=!(t==='car'&&F.by.value==='train');syncFly()}
  function wrap(el){return el.parentNode}
+ function syncFly(){var fly=typeSel.value==='flight'||(typeSel.value==='car'&&!!F.by&&F.by.value==='flight');
+  wrap(tzSelA).hidden=!fly;var set=function(el,txt){var l=wrap(el).querySelector('label');if(l)l.textContent=txt};
+  set(tzSelE,fly?'Departure time zone':'Time zone of these times');
+  set(F.start,fly?(lang==='gu'?'ઉપડવાનો સમય':'Departure time'):T('Start time'));set(F.end,fly?(lang==='gu'?'પહોંચવાનો સમય':'Arrival time'):T('End time'));
+  wrap(tzSelE).querySelector('p').textContent=fly?'Start time is the local time where the flight leaves. Auto uses the departure place.':'Leave on Auto to use the place where the saints are that day. Change it only on a travel day.'}
  function isSer(){return isNew&&typeSel.value==='parayan'&&pkindSel.value!=='one'}
  function sync2(){sync();var t=typeSel.value,ser=isSer();
   var pv=t==='pravachan';groups.kat.hidden=t!=='katha'&&t!=='vastu'&&!pv;try{var kl=wrap(F.kvakta).querySelector('label');if(kl)kl.textContent=pv?(lang==='gu'?'પ્રવક્તા':'Pravakta'):T('Vakta')}catch(x){}groups.prv.hidden=!pv;groups.pk.hidden=!(isNew&&t==='parayan');groups.ser.hidden=!ser;
@@ -2657,7 +2669,7 @@ function openForm(ev){
      inp.hidden=true;inp.value=sel.value;inp.dispatchEvent(new Event('input'));var d=drvs().find(function(x){return x.name===sel.value});if(ph)ph.value=d&&d.phone?d.phone:(sel.value?ph.value:'')});
     draw();return draw};
    var redraw=window.__drvPick(F.driver,F.phone);if(F.tour)F.tour.addEventListener('change',function(){redraw();if(typeof drawCars==='function')drawCars()})})();
-  if(pEdit){[typeSel,F.title,F.titleGu,F.place,F.session,F.shastra,F.portion,tzSelE,F.tour].forEach(function(x){if(x)wrap(x).hidden=true});wrap(F.date).parentNode.hidden=true;groups.yajman.hidden=true;groups.oth.hidden=true;groups.uts.hidden=true}}
+  if(pEdit){[typeSel,F.title,F.titleGu,F.place,F.session,F.shastra,F.portion,tzSelE,tzSelA,F.tour].forEach(function(x){if(x)wrap(x).hidden=true});wrap(F.date).parentNode.hidden=true;groups.yajman.hidden=true;groups.oth.hidden=true;groups.uts.hidden=true}}
  typeSel.addEventListener('change',sync2);pkindSel.addEventListener('change',sync2);sync2();
   // Changing the tour changes who can be Vakta.
   // Who can be chosen depends on the tour, and on the type (Pravakta = anyone on the tour).
@@ -2687,6 +2699,7 @@ function openForm(ev){
   var t=typeSel.value;
   e.type=t;if(t==='other'&&F.otherLabel.value.trim())e.otherLabel=F.otherLabel.value.trim();else delete e.otherLabel;if(t==='sabha'&&F.utsav.value.trim())e.utsav=F.utsav.value.trim();else delete e.utsav;if(t==='other'&&F.color.value)e.color=F.color.value;else delete e.color;e.title=F.title.value.trim();if(F.titleGu.value.trim())e.titleGu=F.titleGu.value.trim();else delete e.titleGu;e.date=F.date.value;e.endDate=F.endDate.value&&F.endDate.value>F.date.value?F.endDate.value:'';
   if(tzSelE.value)e.tz=tzSelE.value;else delete e.tz;
+  if(tzSelA.value&&(t==='flight'||(t==='car'&&F.by&&F.by.value==='flight')))e.tzEnd=tzSelA.value;else delete e.tzEnd;
   if(tourSel.value)e.tour=tourSel.value;else delete e.tour;
   e.start=F.start.value;e.end=F.end.value;e.place=F.place.value.trim();e.notes=F.notes.value.trim();
   e.saints=[].slice.call(checks.querySelectorAll('input')).filter(function(c){return c.checked}).map(function(c){return c.value});
