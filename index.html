@@ -1656,7 +1656,7 @@ function planDetail(t){
   root.append(sb);
   if(open==='roles')root.append(h('div',{class:'tpanel'},rows.map(function(o){var i=o.i,tags=rl[i].slice().sort(function(x,y){var a=roleIx(x),b=roleIx(y);return (a<0?99:a)-(b<0?99:b)});
    return h('div',{class:'kr'+(i===ME?' me':'')},av(i),h('div',{},h('b',{text:nm(i)}),h('div',{style:'display:flex;flex-wrap:wrap;gap:5px'},tags.map(function(k,j){var x=roleIx(k);return h('span',{class:'pill p'+((x<0?j+ROLES.length:x)%4),text:roleLabel(k)})}))),i===ME?h('span',{class:'kme',text:gu?'હું':'Me'}):null)})))}
- var gu2=lang==='gu',visits={};t.stays.slice().sort(function(a,b){return a.start<b.start?-1:1}).forEach(function(x){if(x.start===x.end||x.place==='India')return;var k=nrm(x.place),v=visits[k]=visits[k]||{place:x.place,days:0,list:[]};v.days+=diff(x.start,x.end)+1;v.list.push(x.id)});
+ var gu2=lang==='gu',visits={};t.stays.slice().sort(function(a,b){return a.start<b.start?-1:1}).forEach(function(x){if(x.start===x.end||x.place==='India')return;var k=nrm(x.place),v=visits[k]=visits[k]||{place:x.place,days:0,list:[]};v.days+=diff(x.start,x.end)+1;v.list.push(x.id);(v.stays=v.stays||[]).push(x)});
  var colMap=tourColors(t);
  t.stays.forEach(function(s){
   var n=diff(s.start,s.end)+1,seen={},tags=[];
@@ -1671,12 +1671,29 @@ function planDetail(t){
     h('div',{class:'d',text:(s.region?trPlace(s.region):'')+(s.saints&&s.saints.length?((s.region?' \u00b7 ':'')+s.saints.length+(s.saints.length===1?' saint':' saints')):'')}),(function(){var v=visits[nrm(s.place)];if(t.private||!v||v.list.length<2||v.list.indexOf(s.id)<0)return h('span');return h('div',{class:'d',style:'text-align:right;font-size:12px;line-height:1.35'},(gu2?'કુલ ':'Total ')+(gu2?dg(v.days)+' દિવસ':v.days+' days'),h('br'),gu2?'મુલાકાત '+dg(v.list.indexOf(s.id)+1)+'/'+dg(v.list.length):'Visit '+(v.list.indexOf(s.id)+1)+' of '+v.list.length)})(),
     tags.length?h('div',{class:'tags'},tags):null)),
    (ui.canEdit&&canEditTour(t))?h('div',{class:'row'},h('button',{class:'btn sm',type:'button',onclick:function(){openStay(t,s)}},'Edit mandir')):null))});
- var vl=Object.keys(visits).map(function(k){return visits[k]});
+ var vl=Object.keys(visits).map(function(k){return visits[k]}),par=visitParayans(t,vl);
  if(!t.private&&vl.length)root.append(h('div',{style:'background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px'},
   h('div',{class:'faint',style:'font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px',text:gu2?'દરેક મંદિરને આપેલા દિવસો':'Days given to each mandir'}),
-  vl.map(function(v,i){return h('div',{style:'display:flex;justify-content:space-between;gap:10px;padding:6px 0;'+(i?'border-top:1px solid var(--line)':'')},h('span',{},trPlace(v.place),v.list.length>1?h('small',{class:'faint',style:'margin-left:6px',text:gu2?dg(v.list.length)+' મુલાકાત':v.list.length+' visits'}):null),h('b',{text:gu2?dg(v.days)+' દિવસ':v.days+' days'}))}),
+  vl.map(function(v,i){return daysRow(t,v,i,par)}),
   h('div',{style:'display:flex;justify-content:space-between;padding:7px 0 0;margin-top:2px;border-top:2px solid var(--line);font-weight:700'},h('span',{text:gu2?'કુલ':'Total'}),h('span',{text:gu2?dg(vl.reduce(function(a,v){return a+v.days},0))+' દિવસ':vl.reduce(function(a,v){return a+v.days},0)+' days'}))));
  return root}
+// Which visit each parayan of this tour belongs to: the one it starts in.
+function visitParayans(t,vl){var ser={},out={};state.events.forEach(function(e){if(e.type!=='parayan'||!e.date||ownerTour(e)!==t.id)return;var k=(e.title||'')+'|'+(e.place||''),z=e.endDate||e.date,r=ser[k]=ser[k]||{place:e.place,from:e.date,to:z};if(e.date<r.from)r.from=e.date;if(z>r.to)r.to=z});
+ var all=[].concat.apply([],vl.map(function(v){return v.stays}));
+ Object.keys(ser).forEach(function(k){var r=ser[k],on=all.filter(function(x){return x.start<=r.from&&r.from<=x.end}),at=r.place?on.filter(function(x){return samePlace(x.place,r.place)}):[];if(at.length)on=at;else{var main=on.filter(function(x){return !(x.saints&&x.saints.length)});if(main.length)on=main}
+  var early=on.filter(function(x){return x.start<r.from}),x=(early.length?early:on).sort(function(a,b){return a.start<b.start?-1:1}).pop();if(x)(out[x.id]=out[x.id]||[]).push(r)});
+ return out}
+// One line of "Days given to each mandir": tap it for the visits, tap a saints number for the names.
+function daysRow(t,v,i,par){var gu=lang==='gu',dm={day:'numeric',month:'short'},span=function(a,b){return a===b?fmt(a,dm):fmt(a,dm)+' \u2013 '+fmt(b,dm)},arrow=h('span',{'aria-hidden':'true',style:'width:12px;text-align:center',text:'\u25be'}),box=h('div',{style:'padding:0 0 8px 10px'});box.hidden=true;
+ var head=h('button',{type:'button','aria-expanded':'false',style:'width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer',onclick:function(){box.hidden=!box.hidden;head.setAttribute('aria-expanded',String(!box.hidden));arrow.textContent=box.hidden?'\u25be':'\u25b4'}},
+  h('span',{style:'flex:1;min-width:0'},trPlace(v.place),v.list.length>1?h('small',{class:'faint',style:'margin-left:6px',text:gu?dg(v.list.length)+' મુલાકાત':v.list.length+' visits'}):null),h('b',{text:gu?dg(v.days)+' દિવસ':v.days+' days'}),arrow);
+ v.stays.forEach(function(x,j){var first=stSaints(t,x,x.start),later=[],join='';
+  for(var d=addDays(x.start,1),k=0;d<=x.end&&k<400;d=addDays(d,1),k++)stSaints(t,x,d).forEach(function(id){if(first.indexOf(id)<0&&later.indexOf(id)<0&&(!x.saints||x.saints.indexOf(id)>-1)&&(t.saints||[]).indexOf(id)>-1){later.push(id);if(!join)join=d}});
+  var n=diff(x.start,x.end)+1,names=h('div',{style:'display:flex;flex-direction:column;gap:6px;padding:6px 0'},first.map(function(id){return h('div',{style:'display:flex;align-items:center;gap:8px'},av(id),h('span',{text:sName(id)||id}))}),later.length?h('small',{class:'faint',text:(gu?fmt(join,dm)+' થી જોડાશે: ':'Join from '+fmt(join,dm)+': ')+later.map(function(id){return sName(id)||id}).join(', ')}):null);names.hidden=true;
+  var who=h('button',{type:'button',class:'btn sm','aria-expanded':'false',style:'border-radius:999px;white-space:nowrap',onclick:function(){names.hidden=!names.hidden;who.setAttribute('aria-expanded',String(!names.hidden))},text:gu?dg(first.length)+' સંતો':first.length+(first.length===1?' saint':' saints')});
+  box.append(h('div',{style:'padding:7px 0;border-top:1px solid var(--line)'},h('div',{style:'display:flex;align-items:center;gap:8px'},h('div',{style:'flex:1;min-width:0'},h('b',{style:'display:block',text:span(x.start,x.end)}),h('small',{class:'faint',text:gu?'મુલાકાત '+dg(j+1)+' \u00b7 '+dg(n)+' દિવસ':'Visit '+(j+1)+' \u00b7 '+n+' days'}),
+   (par[x.id]||[]).map(function(r){return h('div',{style:'margin-top:3px'},h('span',{class:'tag t-parayan',text:typeLabel('parayan')+' \u00b7 '+span(r.from,r.to)}))})),who),names))});
+ return h('div',{style:i?'border-top:1px solid var(--line)':''},head,box)}
 function delIcon(btn){btn.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';return btn}
 function openTour(t){
  var isNew=!t,d=ui.date;
