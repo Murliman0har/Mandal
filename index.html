@@ -812,7 +812,11 @@ function viewStays(){var all=[];viewTours().forEach(function(t){(t.stays||[]).fo
 function stayIn(tours,d,who){var pick=function(w){var best=null,bl=1e9,bp=-1;tours.forEach(function(t){var l=diff(t.start,t.end);(t.stays||[]).forEach(function(x){if(!(x.start<=d&&d<=x.end&&(!w||!x.saints||x.saints.indexOf(w)>-1)))return;var pr=(w&&x.saints)?1:0;if(l<bl||(l===bl&&pr>=bp)){best=x;bl=l;bp=pr}})});return best};return pick(who)||(who?pick(null):null)}
 // The latest earlier mandir that any of the saints at x on its first day were at.
 function sideTrip(t,p){if(!p.side)return false;var h0=(t.stays||[]).filter(function(z){return z.id===p.side})[0];return !!h0&&h0.end>p.end}
-function prevStayOf(t,x){var qs=stSaints(t,x,x.start);return (t.stays||[]).filter(function(p){return p.id!==x.id&&p.start<x.start&&!sideTrip(t,p)&&(p.saints&&p.saints.length?p.saints:(t.saints||[])).some(function(i){return qs.indexOf(i)>-1})}).sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0}).pop()}
+// Where the saints of stay x come from: the place they were at last. A side trip by a few saints that ends earlier never
+// counts as where the whole group comes from; for places left on the same day, the one with the most of these saints wins.
+function prevStayOf(t,x){var qs=stSaints(t,x,x.start),list=[];(t.stays||[]).forEach(function(p){if(p.id===x.id||!(p.start<x.start)||sideTrip(t,p))return;
+  var n=(p.saints&&p.saints.length?p.saints:(t.saints||[])).filter(function(i){return qs.indexOf(i)>-1}).length;if(n)list.push({p:p,n:n,left:p.end<x.start?p.end:x.start})});
+ list.sort(function(a,b){return a.left<b.left?-1:a.left>b.left?1:a.n-b.n||(a.p.start<b.p.start?-1:a.p.start>b.p.start?1:0)});return list.length?list[list.length-1].p:undefined}
 function plusHr(tm){var m=toMin(tm);if(m==null)return '';m=(m+60)%1440;return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}
 function nextStayOf(t,q){return (t.stays||[]).filter(function(x){if(x.id===q.id||x.start<=q.start||!sharesSaints(x,q)||sideTrip(t,x))return false;var pv=prevStayOf(t,x);return !!pv&&pv.id===q.id}).sort(function(a,b){return a.start<b.start?-1:1})[0]}
 function sharesSaints(a,b){return !(a.saints&&a.saints.length&&b.saints&&b.saints.length)||a.saints.some(function(i){return b.saints.indexOf(i)>-1})}
