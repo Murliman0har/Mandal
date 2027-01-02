@@ -1359,7 +1359,7 @@ function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;var meOnly=
     var stay=bar&&(ct.stays||[]).filter(function(x){return nrm(x.place)===nrm(bar.getAttribute('data-bar'))&&x.start<=d&&d<=x.end})[0];
     if(stay){bar.style.filter='brightness(1.5)';bar.style.boxShadow='0 0 0 3px #fff, 0 0 12px 4px #ffd54a';setTimeout(function(){held=false;openFromCal(stay,null,d)},300)}
     else if(hasIcon){var pair=shiftPair(ct,d,moveEv);if(pair)dragShift(ct,pair,d,moveEv,hx,hy,function(u){undoFn=u;draw()});else closeGap(ct,moveEv,function(u){undoFn=u;draw()})}
-    else quickAdd(ct,d,function(place,mode){held=false;addQuick(ct,d,place,mode,function(u){undoFn=u;draw()})})},600)});
+    else dragNewStay(ct,d,hx,hy,function(s0,e0,host){held=false;quickAdd(ct,s0,e0,host,function(place,mode,saints){addQuick(ct,s0,e0,place,mode,saints,function(u){undoFn=u;draw()})})})},600)});
   btn.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-hx)>10||Math.abs(e.clientY-hy)>10)unhold()});
   ['pointerup','pointerleave','pointercancel'].forEach(function(n){btn.addEventListener(n,unhold)});btn.addEventListener('contextmenu',function(e){e.preventDefault()});return btn}
  function drawLanes(wk,row,LP,colOf){var H=38,half=100/14,H0=19,cells=[];
@@ -1455,7 +1455,7 @@ function openMonth(d0,opts){var selD=opts&&opts.sel?opts.sel:ui.date;var meOnly=
    runs(function(d){return pr[d]&&!isM(row.indexOf(d)*2)&&!sM(d)?'p':''}).forEach(function(u){var ed=row[u.e],nd=nextDay(ed),endsHere=!(nd&&pr[nd]),x1=u.e+1-(endsHere?0.5:0);
     wk.append(h('div',{style:'position:absolute;top:'+(38+po)+'px;height:16px;border-radius:5px;background:var(--c-parayan,#C62828);color:#fff;font-size:10px;font-weight:700;text-align:center;line-height:16px;box-sizing:border-box;overflow:hidden;white-space:nowrap;pointer-events:none;left:calc('+(u.s*wpct)+'% + 1px);width:calc('+((x1-u.s)*wpct)+'% - 3px)',text:typeLabel('parayan')}))});
    g.append(wk)}
-  box.append(g);box.append(h('div',{class:'row',style:'margin-top:8px'},h('button',{class:'btn',type:'button',onclick:function(){if(opts&&opts.onPick){modal.remove();opts.onPick(today());return}ui.date=calClamp(today());modal.remove();render()}},'Today'),undoFn?h('button',{class:'btn',type:'button',onclick:function(){var u=undoFn;undoFn=null;u();draw()}},'Undo move'):null,canHold()?h('span',{class:'note',text:'Hold a mandir bar to edit it, a 🚗/✈️ day to drag it, a small \ud83d\ude97 on a split band to change its days, or hold an empty day to add a mandir.'}):null,opts&&opts.clear?h('button',{class:'btn',type:'button',onclick:function(){modal.remove();opts.onPick('')}},'Clear'):null,h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},'Close')));
+  box.append(g);box.append(h('div',{class:'row',style:'margin-top:8px'},h('button',{class:'btn',type:'button',onclick:function(){if(opts&&opts.onPick){modal.remove();opts.onPick(today());return}ui.date=calClamp(today());modal.remove();render()}},'Today'),undoFn?h('button',{class:'btn',type:'button',onclick:function(){var u=undoFn;undoFn=null;u();draw()}},'Undo move'):null,canHold()?h('span',{class:'note',text:'Hold a mandir bar to edit it, a 🚗/✈️ day to drag it, a small \ud83d\ude97 on a split band to change its days, or hold a day and drag to add a mandir (inside a mandir: a split for some saints).'}):null,opts&&opts.clear?h('button',{class:'btn',type:'button',onclick:function(){modal.remove();opts.onPick('')}},'Clear'):null,h('button',{class:'btn',type:'button',onclick:function(){modal.remove()}},'Close')));
   var kids=[].slice.call(box.children),foot=kids.pop(),fixedTop=kids.length>2?kids.shift():null,vw=h('div',{});kids.forEach(function(k){vw.append(k)});
   if(box===mainBox){var gg=kids[kids.length-1],clip=h('div',{style:'position:relative'}),rz=h('button',{type:'button',style:'position:absolute;top:6px;right:6px;z-index:5;display:none;padding:3px 10px;border-radius:999px;border:1px solid #e8731a;background:#fff;color:#e8731a;font-weight:700;font-size:12px',onclick:function(ev){ev.stopPropagation();zoomTo(1,0,0,true)},text:'1\u00d7'});vw.append(clip);clip.append(gg);clip.append(rz);curG=gg;curClip=clip;curRz=rz;zm.z=1;zm.x=0;zm.y=0}
   box.textContent='';if(fixedTop)box.append(fixedTop);box.append(vw);box.append(foot);curV=vw;
@@ -1840,16 +1840,16 @@ function dragAway(t,x,which,d,x0,y0,done){var isEnd=which==='end',cur=isEnd?x.en
  show(cur);at(x0,y0);requestAnimationFrame(function(){car.style.transform='scale(1)'})}
 
 // Hold an empty day: a temple follows the thumb, the days from the first to the one under it light up, lifting opens Add mandir with both dates.
-function dragNewStay(t,d0,x0,y0,done){var mains=(t.stays||[]).filter(function(x){return !(x.saints&&x.saints.length)&&!x.split}),inside=mains.some(function(x){return x.start<=d0&&d0<=x.end}),pv=inside?null:mains.filter(function(x){return x.end<d0}).sort(function(a,b){return a.end<b.end?-1:1}).pop(),base=pv?pv.end:d0,snap=!!pv,lo=base,hi=d0>base?d0:base,over=[];
+function dragNewStay(t,d0,x0,y0,done){var mains=(t.stays||[]).filter(function(x){return !(x.saints&&x.saints.length)&&!x.split}),inside=mains.some(function(x){return x.start<=d0&&d0<=x.end}),pv=inside?null:mains.filter(function(x){return x.end<d0}).sort(function(a,b){return a.end<b.end?-1:1}).pop(),base=pv?pv.end:d0,snap=!!pv,host=inside?mains.filter(function(x){return x.start<=d0&&d0<=x.end}).pop():null,lo=base,hi=d0>base?d0:base,over=[];
  var car=h('div',{style:'position:fixed;z-index:9999;width:64px;height:64px;margin:-84px 0 0 -32px;border-radius:50%;background:#fff;border:3px solid #412402;font-size:36px;line-height:56px;text-align:center;box-sizing:border-box;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none;transform:scale(.4);transition:transform .15s ease-out'},'\ud83d\uded5');
- var l1=h('b',{style:'display:block;font-size:15px'}),l2=h('span',{style:'display:block;font-size:14px;font-weight:700'}),l3=h('span',{style:'display:block;font-size:12px;opacity:.9;margin-top:2px'},snap?'Continues from '+pv.place+' \u00b7 drag to the last day, then lift':'Drag to the last day, then lift your finger');
+ var l1=h('b',{style:'display:block;font-size:15px'}),l2=h('span',{style:'display:block;font-size:14px;font-weight:700'}),l3=h('span',{style:'display:block;font-size:12px;opacity:.9;margin-top:2px'},snap?'Continues from '+pv.place+' \u00b7 drag to the last day, then lift':host?'Some saints leave '+host.place+' for these days \u00b7 drag to the last day, then lift':'Drag to the last day, then lift your finger');
  var tip=h('div',{'data-drag':'tip',style:'position:fixed;z-index:9998;left:12px;right:12px;max-width:420px;margin:0 auto;padding:10px;border-radius:14px;background:#412402;color:#FAEEDA;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:center'},l1,l2,l3);
  var paint=function(){over.forEach(function(c){c.style.outline='';c.style.outlineOffset=''});over=[].filter.call(document.querySelectorAll('[data-day]'),function(c){var x=c.getAttribute('data-day');return x>=lo&&x<=hi});over.forEach(function(c){c.style.outline='3px solid #e8731a';c.style.outlineOffset='-3px'})};
- var show=function(){var n=diff(lo,hi)+1;l1.textContent='New mandir \u00b7 '+dg(n)+(n===1?' day':' days');l2.textContent=fmt(lo)+(lo===hi?'':' \u2192 '+fmt(hi))};
+ var show=function(){var n=diff(lo,hi)+1;l1.textContent=(host?'Split':'New mandir')+' \u00b7 '+dg(n)+(n===1?' day':' days');l2.textContent=fmt(lo)+(lo===hi?'':' \u2192 '+fmt(hi))};
  var at=function(px,py){car.style.left=px+'px';car.style.top=py+'px';tip.style.top=py>window.innerHeight/2?'12px':'auto';tip.style.bottom=py>window.innerHeight/2?'auto':'12px';var el=document.elementFromPoint(px,py),c=el&&el.closest?el.closest('[data-day]'):null;if(c){var v=c.getAttribute('data-day');if(snap){lo=base;hi=v>base?v:addDays(base,1)}else{lo=v<d0?v:d0;hi=v<d0?d0:v}paint();show()}};
  var mv=function(e){e.preventDefault();at(e.clientX,e.clientY)},stopT=function(e){e.preventDefault()};
  var end=function(e){window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);document.removeEventListener('touchmove',stopT);over.forEach(function(c){c.style.outline='';c.style.outlineOffset=''});car.remove();tip.remove();
-  if(e.type==='pointerup')done(lo,hi)};
+  if(e.type==='pointerup')done(lo,hi,host)};
  document.body.append(tip,car);window.addEventListener('pointermove',mv,{passive:false});window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);document.addEventListener('touchmove',stopT,{passive:false});
  paint();show();at(x0,y0);requestAnimationFrame(function(){car.style.transform='scale(1)'})}
 
@@ -1895,32 +1895,33 @@ function lanePlan(t,evs,canon){var all=t.saints||[],some=(t.stays||[]).some(func
    cars.push(c)});
   P[d]={am:A,pm:B,cars:cars}}
  return P}
-function quickAdd(t,d,done){var seen={},pl=[],add=function(n){if(n&&!seen[nrm(n)]){seen[nrm(n)]=1;pl.push(n)}};(t.mandirs||[]).forEach(add);(t.stays||[]).forEach(function(x){add(x.place)});
- var mains=(t.stays||[]).filter(function(x){return !(x.saints&&x.saints.length)&&!x.split}).sort(function(a,b){return a.start<b.start?-1:1}),prev=mains.filter(function(x){return x.start<d}).pop(),mode='car';
+function quickAdd(t,start,end,host,done){var seen={},pl=[],add=function(n){if(n&&!seen[nrm(n)]&&!(host&&nrm(n)===nrm(host.place))){seen[nrm(n)]=1;pl.push(n)}};(t.mandirs||[]).forEach(add);(t.stays||[]).forEach(function(x){add(x.place)});
+ var mains=(t.stays||[]).filter(function(x){return !(x.saints&&x.saints.length)&&!x.split}),prev=mains.filter(function(x){return x.start<start}).pop(),mode='car',tsl=(t.saints||[]).slice(),picked=[],n=diff(start,end)+1,hasTravel=!!(prev||host);
  var modal=h('div',{class:'modal','aria-label':'Add mandir here'}),row=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px'}),sel=h('select',{'aria-label':'Mandir',style:'width:100%'}),nm=h('input',{type:'text',placeholder:'Type the mandir name',style:'width:100%;margin-top:8px'});nm.hidden=true;
  var paint=function(){[].forEach.call(row.children,function(b){var on=b.getAttribute('data-m')===mode;b.style.background=on?'#e8731a':'';b.style.color=on?'#fff':'';b.style.borderColor=on?'#e8731a':''})};
  [['car','\ud83d\ude97 Car'],['train','\ud83d\ude86 Train'],['flight','\u2708\ufe0f Flight'],['bus','\ud83d\ude8c Bus']].forEach(function(m){row.append(h('button',{type:'button',class:'btn','data-m':m[0],style:'padding:8px 12px;border-radius:999px;font-weight:700',onclick:function(){mode=m[0];paint()},text:m[1]}))});
  var lab=mandirLab(t);
- [['','Choose a mandir']].concat(pl.map(function(n){return [n,lab(n)]}),[['__new','+ New mandir (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
+ [['','Choose a mandir']].concat(pl.map(function(x){return [x,lab(x)]}),[['__new','+ New mandir (type the name)']]).forEach(function(o){sel.append(h('option',{value:o[0],text:o[1]}))});
  sel.addEventListener('change',function(){nm.hidden=sel.value!=='__new';if(!nm.hidden)nm.focus()});
- var ok=h('button',{class:'btn pri',type:'button',text:'Add mandir',onclick:function(){var place=sel.value==='__new'?nm.value.trim():sel.value;if(!place){(sel.value==='__new'?nm:sel).focus();return}modal.remove();done(place,prev?mode:'car')}});
- modal.append(h('div',{class:'form',style:'width:100%;max-width:440px;padding:16px'},
-  h('b',{style:'font-size:17px;display:block',text:'Add mandir \u00b7 '+fmt(d)}),
-  h('span',{style:'display:block;font-size:13px;opacity:.75;margin:2px 0 10px',text:prev?'Continues from '+prev.place+' \u00b7 shift on this day':'First mandir of this tour'}),
-  prev?h('b',{style:'font-size:14px',text:'Travel there by'}):null,prev?row:null,
+ var sb=h('div',{style:'margin:4px 0 12px'}),drawS=function(){sb.replaceChildren();if(!host)return;
+  sb.append(h('b',{style:'font-size:14px;display:block',text:'Which saints go?'}),h('div',{class:'row',style:'gap:8px;margin:6px 0'},h('button',{class:'btn sm',type:'button',onclick:function(){picked=tsl.slice();drawS()}},'All'),h('button',{class:'btn sm',type:'button',onclick:function(){picked=[];drawS()}},'None')),
+   h('div',{style:'display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto'},tsl.map(function(id){var on=picked.indexOf(id)>-1;return h('button',{class:'chip'+(on?' hl':''),type:'button','aria-pressed':on?'true':'false',onclick:function(){var k=picked.indexOf(id);if(k>-1)picked.splice(k,1);else picked.push(id);drawS()}},av(id),sName(id),h('span',{class:'ck',text:on?'\u2713':''}))})),
+   h('span',{style:'display:block;font-size:12px;opacity:.75;margin-top:6px',text:'They leave '+host.place+' for these days and join it again when this mandir ends. The others stay.'}))};
+ var ok=h('button',{class:'btn pri',type:'button',text:'Add mandir',onclick:function(){if(host&&!picked.length){alert('Choose which saints go to the new mandir.');return}var place=sel.value==='__new'?nm.value.trim():sel.value;if(!place){(sel.value==='__new'?nm:sel).focus();return}modal.remove();done(place,hasTravel?mode:'car',host?picked.slice():[])}});
+ modal.append(h('div',{class:'form',style:'width:100%;max-width:440px;padding:16px;max-height:92vh;overflow:auto'},
+  h('b',{style:'font-size:17px;display:block',text:(host?'Split':'Add mandir')+' \u00b7 '+fmt(start)+(end>start?' \u2192 '+fmt(end):'')}),
+  h('span',{style:'display:block;font-size:13px;opacity:.75;margin:2px 0 10px',text:dg(n)+(n===1?' day':' days')+' \u00b7 '+(host?'inside '+host.place:prev?'continues from '+prev.place+' \u00b7 shift on '+fmt(start):'first mandir of this tour')}),
+  sb,hasTravel?h('b',{style:'font-size:14px',text:'Travel there by'}):null,hasTravel?row:null,
   h('b',{style:'font-size:14px;display:block;margin-bottom:6px',text:'Mandir'}),sel,nm,
   h('div',{class:'row',style:'margin-top:14px'},ok,h('button',{class:'btn',type:'button',onclick:function(){modal.remove()},text:'Cancel'}))));
- document.body.append(modal);backable(modal);paint();sel.focus()}
-// The new mandir starts on the held day; the mandir before it ends that day (the shift day) and the new one runs until the old one was due to end, the next mandir starts, or the tour ends.
-function addQuick(t,d,place,mode,done){var mains=(t.stays||[]).filter(function(x){return !(x.saints&&x.saints.length)&&!x.split}).sort(function(a,b){return a.start<b.start?-1:1}),
- same=mains.filter(function(x){return x.start===d})[0];if(same){alert(same.place+' already starts on this day. Hold a day inside it or after it.');return}
- var cur=mains.filter(function(x){return x.start<d&&x.end>=d}).pop(),prev=cur||mains.filter(function(x){return x.end<d}).pop(),nxt=mains.filter(function(x){return x.start>d})[0],
-  end=cur&&cur.end>d?cur.end:(nxt?nxt.start:t.end);if(end<d)end=d;
- var z={t:JSON.stringify(t),e:JSON.stringify(state.events)},restore=function(){var o=JSON.parse(z.t);Object.keys(t).forEach(function(q){delete t[q]});Object.keys(o).forEach(function(q){t[q]=o[q]});state.events=JSON.parse(z.e);syncStays()};
- if(prev&&prev.end!==d){prev.end=d;resyncDays(t,prev)}
- openStay(t,null,{start:d,end:end,place:place,by:mode,auto:true});
- var left=document.querySelector('.modal[aria-label="Add mandir"]'),ok=(t.stays||[]).some(function(x){return x.start===d&&nrm(x.place)===nrm(place)});
- if(left||!ok){if(left)left.remove();restore();ui.dirty++;render();alert('Could not add the mandir, so nothing was changed.');return}
+ document.body.append(modal);backable(modal);paint();drawS();sel.focus()}
+
+function addQuick(t,start,end,place,mode,saints,done){var z={t:JSON.stringify(t),e:JSON.stringify(state.events)},restore=function(){var o=JSON.parse(z.t);Object.keys(t).forEach(function(q){delete t[q]});Object.keys(o).forEach(function(q){t[q]=o[q]});state.events=JSON.parse(z.e);syncStays()},
+ pre={start:start,end:end,place:place,by:mode,auto:true};if(saints&&saints.length)pre.saints=saints.slice();
+ openStay(t,null,pre);
+ var left=document.querySelector('.modal[aria-label="Add mandir"]');if(left)return;
+ var ok=(t.stays||[]).some(function(x){return x.start===start&&nrm(x.place)===nrm(place)});
+ if(!ok){restore();ui.dirty++;render();alert('Could not add the mandir, so nothing was changed.');return}
  done(function(){restore();ui.dirty++;render()})}
 // A new mandir added by press and hold: the mandir running on its first day ends the day before. Later mandirs never move.
 function makeRoom(t,q,apply){var st=t.stays.filter(function(x){return x.id!==q.id&&sharesSaints(x,q)}).sort(function(a,b){return a.start<b.start?-1:1});
@@ -2062,7 +2063,7 @@ function openStay(t,s,pre){if(s&&s.split){var sp0=(t.splits||[]).filter(function
  var goAuto=null;
  var F={},bySel=pre?h('select',{},[['car','🚗 Car'],['flight','✈️ Flight'],['train','🚆 Train'],['bus','🚌 Bus']].map(function(o){return h('option',{value:o[0],text:o[1]})})):null;
  if(bySel&&pre&&pre.by)bySel.value=pre.by;
- var pickS=((q.saints&&q.saints.length)?q.saints:(t.saints||[])).slice();
+ var pickS=((pre&&pre.saints&&pre.saints.length)?pre.saints:(q.saints&&q.saints.length)?q.saints:(t.saints||[])).slice();
  function autoOf(ty,sl){return state.events.filter(function(x){return x.auto===q.id+':'+ty+(sl||'')}).sort(function(a,b){return a.date<b.date?-1:1})}
  function shEv(){return state.events.find(function(x){return x.auto===q.id+':shift'})}
  function autoVal(ty,k,sl){return modeVal(autoOf(ty,sl),k)}
